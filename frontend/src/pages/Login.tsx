@@ -106,9 +106,9 @@ function Login() {
                 <input type="checkbox" className="w-4 h-4 border-gray-300 rounded" style={{ accentColor: '#FF9148' }} />
                 <span className="ml-2 text-sm text-gray-600">Remember me</span>
               </label>
-              <a href="#" className="text-sm hover:underline" style={{ color: '#FF9148' }}>
+              <Link to="/forgot-password?type=admin" className="text-sm hover:underline" style={{ color: '#FF9148' }}>
                 Forgot password?
-              </a>
+              </Link>
             </div>
 
             <button

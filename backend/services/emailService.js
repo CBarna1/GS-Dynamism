@@ -78,7 +78,7 @@ const sendWelcomeEmail = async (menteeEmail, menteeName, activationToken) => {
               <li>✓ Access program resources</li>
               <li>✓ Communicate with your mentor</li>
             </ul>
-            <p>If you have any questions, feel free to reach out to us at <strong>admissions@guidingstarszm.com</strong></p>
+            <p>If you have any questions, feel free to reach out to us at <strong>info@guidingstarszm.com</strong></p>
             <p>Best regards,<br><strong>The Guiding Stars Team</strong></p>
           </div>
           <div class="footer">
@@ -164,7 +164,7 @@ const sendEmail = async (to, subject, htmlBody) => {
       to,
       subject,
       html: htmlBody,
-      replyTo: 'admissions@guidingstarszm.com'
+      replyTo: 'info@guidingstarszm.com'
     };
     await transporter.sendMail(mailOptions);
     console.log('Email sent to:', to);
@@ -213,7 +213,7 @@ const matchEmailHtml = ({ recipientName, partnerName, partnerRole, partnerEmail,
         <div style="text-align: center;">
           <a href="${portalLink}" class="button">Go to My Portal</a>
         </div>
-        <p>If you have any questions, feel free to reach out to us at <strong>admissions@guidingstarszm.com</strong></p>
+        <p>If you have any questions, feel free to reach out to us at <strong>info@guidingstarszm.com</strong></p>
         <p>Best regards,<br><strong>The Guiding Stars Team</strong></p>
       </div>
       <div class="footer">
@@ -262,7 +262,42 @@ const sendMatchNotificationEmails = async ({ mentor, mentee }) => {
   return { mentor: mentorResult, mentee: menteeResult };
 };
 
+// Send a password reset link (admins, mentors and mentees)
+const sendPasswordResetEmail = async (email, name, resetLink) => sendEmail(
+  email,
+  'Reset your Guiding Stars password',
+  `
+  <!DOCTYPE html>
+  <html>
+  <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
+      <div style="background-color: #666565; color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0;">
+        <img src="https://guidingstarszm.com/img/HORIZONTAL.png" alt="Guiding Stars" width="200" style="width:200px;max-width:100%;height:auto;margin:0 auto 10px;display:block;">
+        <h1 style="margin: 0;">Reset Your Password</h1>
+      </div>
+      <div style="background-color: white; padding: 30px; border-radius: 0 0 8px 8px;">
+        <h2>Hello ${escapeHtml(name || 'there')},</h2>
+        <p>We received a request to reset the password for your Guiding Stars account.</p>
+        <div style="text-align: center;">
+          <a href="${resetLink}" style="display: inline-block; padding: 15px 30px; background: linear-gradient(135deg, #FF9148, #E8722E); color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; font-weight: bold;">Reset My Password</a>
+        </div>
+        <p><strong>This link will expire in 1 hour</strong> and can only be used once.</p>
+        <p>If you did not request a password reset, you can safely ignore this email; your password will not change.</p>
+        <p>If you have any questions, feel free to reach out to us at <strong>info@guidingstarszm.com</strong></p>
+        <p>Best regards,<br><strong>The Guiding Stars Team</strong></p>
+      </div>
+      <div style="text-align: center; margin-top: 20px; color: #7f8c8d; font-size: 12px;">
+        <p>This is an automated message. Please do not reply to this email.</p>
+        <p>&copy; ${new Date().getFullYear()} Guiding Stars. All rights reserved.</p>
+      </div>
+    </div>
+  </body>
+  </html>
+  `
+);
+
 module.exports = {
+  sendPasswordResetEmail,
   sendWelcomeEmail,
   sendRejectionEmail,
   sendEmail,

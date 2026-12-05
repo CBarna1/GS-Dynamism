@@ -1,8 +1,22 @@
 // src/pages/ForgotPassword.tsx
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 
+type AccountType = 'admin' | 'mentor' | 'mentee';
+
+const LOGIN_PATHS: Record<AccountType, string> = {
+  admin: '/login',
+  mentor: '/mentor/login',
+  mentee: '/mentee/login',
+};
+
 function ForgotPassword() {
+  const [searchParams] = useSearchParams();
+  const typeParam = searchParams.get('type');
+  const accountType: AccountType | undefined =
+    typeParam === 'admin' || typeParam === 'mentor' || typeParam === 'mentee' ? typeParam : undefined;
+
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -22,43 +36,66 @@ function ForgotPassword() {
 
     setLoading(true);
     try {
-      await api.post('/auth/forgot-password', { email });
-      // keep generic message to avoid account enumeration
-      setMessage('If that email exists, a reset link has been sent!');
+      await api.post('/auth/forgot-password', { email: email.trim(), accountType });
+      // Same message whether or not the account exists, to avoid revealing accounts
+      setMessage('If an account exists for that email, a reset link has been sent. Please check your inbox (and spam folder).');
     } catch (err: any) {
-      // log for debugging but show same generic message
       console.error('ForgotPassword error:', err?.response || err);
-      setMessage('If that email exists, a reset link has been sent!');
+      setError(err?.response?.data?.message || 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto mt-20 p-6 bg-white shadow-md rounded-lg">
-      <h2 className="text-2xl font-bold mb-4">Reset Password</h2>
-      <form onSubmit={handleSubmit} className="space-y-4" aria-live="polite">
-        <input
-          type="email"
-          placeholder="Enter your email"
-          className="w-full px-4 py-2 border rounded-lg"
-          onChange={(e) => setEmail(e.target.value)}
-          value={email}
-          required
-          disabled={loading}
-          aria-label="Email"
-        />
-        <button
-          type="submit"
-          className="w-full bg-blue-600 text-white py-2 rounded-lg"
-          disabled={loading}
-        >
-          {loading ? 'Sending…' : 'Send Reset Link'}
-        </button>
-      </form>
+    <div className="min-h-[70vh] flex items-center justify-center px-4 py-12 bg-gray-50">
+      <div className="max-w-md w-full bg-white shadow-xl rounded-2xl overflow-hidden border border-gray-100">
+        <div className="p-8 text-white" style={{ background: 'linear-gradient(135deg, #FF9148 0%, #E8722E 100%)' }}>
+          <h1 className="text-2xl font-bold mb-1">Forgot Your Password?</h1>
+          <p className="opacity-90 text-sm">Enter your email and we'll send you a link to reset it.</p>
+        </div>
 
-      {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
-      {message && <p className="mt-4 text-sm text-blue-600">{message}</p>}
+        <form onSubmit={handleSubmit} className="p-8 space-y-5" aria-live="polite">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2" htmlFor="forgot-email">
+              Email Address
+            </label>
+            <input
+              id="forgot-email"
+              type="email"
+              placeholder="your.email@example.com"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none transition text-gray-800"
+              onFocus={(e) => (e.target.style.borderColor = '#FF9148')}
+              onBlur={(e) => (e.target.style.borderColor = '#d1d5db')}
+              onChange={(e) => setEmail(e.target.value)}
+              value={email}
+              required
+              disabled={loading}
+            />
+          </div>
+
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          {message && (
+            <p className="text-sm text-green-700 bg-green-50 border-l-4 border-green-500 p-3 rounded">{message}</p>
+          )}
+
+          <button
+            type="submit"
+            className="w-full text-white py-3 rounded-lg font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ background: 'linear-gradient(135deg, #FF9148, #E8722E)' }}
+            disabled={loading}
+          >
+            {loading ? 'Sending…' : 'Send Reset Link'}
+          </button>
+
+          <p className="text-center text-sm text-gray-600">
+            Remembered it?{' '}
+            <Link to={accountType ? LOGIN_PATHS[accountType] : '/mentee/login'} className="font-semibold" style={{ color: '#FF9148' }}>
+              Back to sign in
+            </Link>
+          </p>
+        </form>
+      </div>
     </div>
   );
 }

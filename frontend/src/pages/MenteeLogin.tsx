@@ -126,13 +126,13 @@ function MenteeLogin() {
                 <span className="ml-2 text-sm text-gray-600">Remember me</span>
               </label>
               
-              <a
-                href="#"
+              <Link
+                to="/forgot-password?type=mentee"
                 className="text-sm hover:underline font-medium"
                 style={{ color: '#FF9148' }}
               >
                 Forgot password?
-              </a>
+              </Link>
             </div>
 
             {/* Submit Button */}

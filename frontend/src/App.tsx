@@ -31,6 +31,7 @@ import ResendVerification from './pages/ResendVerification';
 import Team from './pages/Team';
 import VerifyEmail from './pages/VerifyEmail';
 import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import Testimonials from './pages/Testimonials';
 import ContactSubmissions from './pages/ContactSubmissions';
 import MentorApply from './pages/MentorApply';
@@ -41,6 +42,7 @@ import SetPasswordPage from './pages/SetPasswordPage';
 import MessagesPage from './pages/MessagesPage';
 import EditMentorProfile from './pages/EditMentorProfile';
 import ChangeMentorPassword from './pages/ChangeMentorPassword';
+import ChangeAdminPassword from './pages/ChangeAdminPassword';
 
 // --- HELPER COMPONENTS ---
 
@@ -164,6 +166,7 @@ function AppRoutes() {
 
   // Don't show navbar in admin routes (they have their own layout), portal routes (dashboards, messages, settings), or on login pages
   const isAdminRoute = pathname.startsWith('/dashboard') ||
+                       pathname.startsWith('/admin/change-password') ||
                        pathname.startsWith('/mentees') ||
                        pathname.startsWith('/mentors') ||
                        pathname.startsWith('/matches') ||
@@ -205,6 +208,7 @@ function AppRoutes() {
   <Route path="/verify-email" element={<VerifyEmail />} />
   <Route path="/resend-verification" element={<PublicLayout><ResendVerification /></PublicLayout>} />
   <Route path="/forgot-password" element={<PublicLayout><ForgotPassword /></PublicLayout>} />
+  <Route path="/reset-password/:token" element={<PublicLayout><ResetPassword /></PublicLayout>} />
 
         {/* Guest routes */}
         <Route path="/login" element={<GuestRoute portal="admin"><Login /></GuestRoute>} />
@@ -232,6 +236,11 @@ function AppRoutes() {
         <Route path="/matches" element={
           <ProtectedRoute requiredRole="admin">
             <AdminLayout><Matches /></AdminLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/change-password" element={
+          <ProtectedRoute requiredRole="admin">
+            <AdminLayout><ChangeAdminPassword /></AdminLayout>
           </ProtectedRoute>
         } />
         <Route path="/progress" element={

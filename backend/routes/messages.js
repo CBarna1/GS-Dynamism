@@ -228,7 +228,8 @@ router.get('/:matchId', authMiddleware, async (req, res) => {
 
     const messages = await Message.findAll({
       where: { match_id: match.id },
-      order: [['created_at', 'ASC']],
+      // id breaks ties between messages sent within the same second
+      order: [['created_at', 'ASC'], ['id', 'ASC']],
     });
 
     if (participant.role !== 'admin') {

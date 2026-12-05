@@ -3,12 +3,35 @@ import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { AuthContext } from '../context/AuthContext';
 
+interface MentorStatusRow {
+  id: number;
+  name: string;
+  email: string;
+  status: 'active' | 'inactive';
+  activeMentees: string[];
+  availability: 'paired' | 'available' | 'inactive';
+}
+
 interface DashboardStats {
-  mentors: { total: number; active: number; };
+  mentors: {
+    total: number;
+    active: number;
+    inactive?: number;
+    paired?: number;
+    available?: number;
+    pendingApplications?: number;
+    list?: MentorStatusRow[];
+  };
   mentees: { total: number; pending: number; approved: number; active: number; };
   matches: { total: number; active: number; completed: number; };
   progress: { total: number; recent: number; onTrack: number; needsAttention: number; milestonesCompleted: number; };
 }
+
+const AVAILABILITY_BADGE: Record<MentorStatusRow['availability'], { label: string; className: string }> = {
+  paired: { label: 'Paired', className: 'bg-green-100 text-green-700' },
+  available: { label: 'Available', className: 'bg-orange-100 text-orange-700' },
+  inactive: { label: 'Inactive', className: 'bg-gray-200 text-gray-600' },
+};
 
 function Dashboard() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -189,6 +212,73 @@ function Dashboard() {
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-1">Milestones</p>
           </div>
         </div>
+      </div>
+
+      {/* Mentor Status */}
+      <div className="bg-white rounded-xl shadow-md p-6 mb-8 border border-gray-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+          <h2 className="text-xl font-bold text-gray-800">Mentor Status</h2>
+          <Link to="/mentors" className="text-sm font-semibold hover:underline" style={{ color: '#E8722E' }}>
+            Manage mentors →
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+          <div className="text-center p-4 rounded-xl" style={{ background: 'rgba(255, 145, 72, 0.1)' }}>
+            <p className="text-2xl font-bold" style={{ color: '#FF9148' }}>{stats?.mentors.active || 0}</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-1">Active</p>
+          </div>
+          <div className="text-center p-4 bg-gray-50 rounded-xl">
+            <p className="text-2xl font-bold text-gray-600">{stats?.mentors.inactive || 0}</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-1">Inactive</p>
+          </div>
+          <div className="text-center p-4 bg-green-50 rounded-xl">
+            <p className="text-2xl font-bold text-green-700">{stats?.mentors.paired || 0}</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-1">Paired</p>
+          </div>
+          <div className="text-center p-4 rounded-xl" style={{ background: 'rgba(232, 114, 46, 0.1)' }}>
+            <p className="text-2xl font-bold" style={{ color: '#E8722E' }}>{stats?.mentors.available || 0}</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-1">Available</p>
+          </div>
+          <Link to="/mentor-applications" className="text-center p-4 bg-yellow-50 rounded-xl hover:bg-yellow-100 transition col-span-2 md:col-span-1">
+            <p className="text-2xl font-bold text-yellow-600">{stats?.mentors.pendingApplications || 0}</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-1">Pending Applications</p>
+          </Link>
+        </div>
+
+        {stats?.mentors.list && stats.mentors.list.length > 0 ? (
+          <div className="overflow-x-auto max-h-96 overflow-y-auto border border-gray-100 rounded-lg">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-gray-50 text-xs uppercase text-gray-500 sticky top-0">
+                <tr>
+                  <th className="px-4 py-3">Mentor</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Current Mentees</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {stats.mentors.list.map((mentor) => {
+                  const badge = AVAILABILITY_BADGE[mentor.availability];
+                  return (
+                    <tr key={mentor.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-gray-800">{mentor.name}</p>
+                        {mentor.email && <p className="text-xs text-gray-500">{mentor.email}</p>}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${badge.className}`}>{badge.label}</span>
+                      </td>
+                      <td className="px-4 py-3 text-gray-700">
+                        {mentor.activeMentees.length > 0 ? mentor.activeMentees.join(', ') : <span className="text-gray-400">None</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-gray-500">No mentors yet.</p>
+        )}
       </div>
 
       {/* Quick Actions */}

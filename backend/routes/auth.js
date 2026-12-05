@@ -2,7 +2,8 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const User = require('../models/User');
+const { User, Mentee } = require('../models');
+const { sendPasswordResetEmail } = require('../services/emailService');
 const { authMiddleware } = require('../middleware/auth');
 
 const router = express.Router();
@@ -163,9 +164,117 @@ router.put('/change-password', authMiddleware, async (req, res) => {
   }
 });
 
-router.post('/reset-password', (req, res) => {
-  // TODO: Implement password reset flow (email token, etc.)
-  res.status(501).json({ success: false, message: 'Not implemented yet' });
+/*
+ * Password reset (admins, mentors and mentees)
+ *
+ * The reset token is a JWT signed with JWT_SECRET plus the account's current
+ * password hash, so it expires after an hour and stops working as soon as the
+ * password changes (single use) without needing any extra database columns.
+ */
+const RESET_TOKEN_TTL = '1h';
+const LOGIN_PATHS = { admin: '/login', mentor: '/mentor/login', mentee: '/mentee/login' };
+
+const resetSecret = (account) => `${process.env.JWT_SECRET}:${account.password_hash}`;
+
+function createResetToken(account, kind) {
+  return jwt.sign({ sub: account.id, kind, purpose: 'password_reset' }, resetSecret(account), { expiresIn: RESET_TOKEN_TTL });
+}
+
+async function findAccountForToken(token) {
+  const decoded = jwt.decode(token);
+  if (!decoded || decoded.purpose !== 'password_reset') return null;
+
+  const account = decoded.kind === 'mentee'
+    ? await Mentee.findByPk(decoded.sub)
+    : decoded.kind === 'user' ? await User.findByPk(decoded.sub) : null;
+  if (!account || !account.password_hash) return null;
+
+  try {
+    jwt.verify(token, resetSecret(account));
+  } catch {
+    return null;
+  }
+  return { account, kind: decoded.kind };
+}
+
+/**
+ * POST /api/auth/forgot-password
+ * Body: { email, accountType?: 'admin' | 'mentor' | 'mentee' }
+ * Always answers the same way so it cannot be used to discover accounts.
+ */
+router.post('/forgot-password', async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const { accountType } = req.body || {};
+  const genericReply = { success: true, message: 'If an account exists for that email, a reset link has been sent.' };
+
+  if (!email) {
+    return res.status(400).json({ success: false, message: 'Email is required' });
+  }
+
+  try {
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const targets = [];
+
+    if (accountType !== 'mentee') {
+      const user = await User.findOne({ where: { email } });
+      if (user) targets.push({ account: user, kind: 'user', name: user.first_name });
+    }
+    if (accountType !== 'admin' && accountType !== 'mentor') {
+      const mentee = await Mentee.findOne({ where: { email } });
+      // Only mentees who have already activated their account have a password to reset
+      if (mentee && mentee.password_hash && mentee.application_status === 'active') {
+        targets.push({ account: mentee, kind: 'mentee', name: mentee.first_name });
+      }
+    }
+
+    for (const target of targets) {
+      const link = `${frontendUrl}/reset-password/${createResetToken(target.account, target.kind)}`;
+      const result = await sendPasswordResetEmail(target.account.email, target.name, link);
+      if (!result.success) console.error('Password reset email failed:', result.error);
+    }
+
+    res.json(genericReply);
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.json(genericReply);
+  }
+});
+
+/**
+ * POST /api/auth/reset-password
+ * Body: { token, password, confirmPassword }
+ */
+router.post('/reset-password', async (req, res) => {
+  const { token, password, confirmPassword } = req.body || {};
+
+  if (!token || !password) {
+    return res.status(400).json({ success: false, message: 'Token and new password are required' });
+  }
+  if (confirmPassword !== undefined && password !== confirmPassword) {
+    return res.status(400).json({ success: false, message: 'Passwords do not match' });
+  }
+  if (String(password).length < 6) {
+    return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long' });
+  }
+
+  try {
+    const found = await findAccountForToken(token);
+    if (!found) {
+      return res.status(400).json({
+        success: false,
+        message: 'This reset link is invalid or has expired. Please request a new one.',
+      });
+    }
+
+    const { account, kind } = found;
+    await account.update({ password_hash: await bcrypt.hash(String(password), 10) });
+
+    const loginPath = kind === 'mentee' ? LOGIN_PATHS.mentee : (LOGIN_PATHS[account.role] || LOGIN_PATHS.admin);
+    res.json({ success: true, message: 'Your password has been reset. You can now sign in.', loginPath });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({ success: false, message: 'Failed to reset password' });
+  }
 });
 
 module.exports = router;

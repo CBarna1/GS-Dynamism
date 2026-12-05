@@ -103,6 +103,11 @@ function MentorLogin() {
                 onFocus={(e) => (e.target.style.borderColor = '#FF9148')}
                 onBlur={(e) => (e.target.style.borderColor = '#d1d5db')}
               />
+              <div className="text-right mt-2">
+                <Link to="/forgot-password?type=mentor" className="text-sm text-orange-500 hover:text-orange-600 hover:underline font-medium">
+                  Forgot password?
+                </Link>
+              </div>
             </div>
 
             <button

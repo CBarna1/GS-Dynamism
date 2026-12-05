@@ -11,7 +11,8 @@ interface Message {
   recipient_id: number;
   content: string;
   read_at: string | null;
-  created_at: string;
+  created_at?: string;
+  createdAt?: string;
   senderName: string;
 }
 
@@ -38,6 +39,16 @@ interface User {
 
 const authHeaders = () => ({ Authorization: `Bearer ${getStoredSession()?.token}` });
 
+const MOBILE_QUERY = '(max-width: 767px)';
+
+// The server returns Sequelize's camelCase timestamp; accept either spelling.
+const sentAt = (msg: Message) => {
+  const date = new Date(msg.created_at ?? msg.createdAt ?? '');
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
 export default function MessagesPage() {
   const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
@@ -48,9 +59,21 @@ export default function MessagesPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  // The chat pop-up is for small screens only. It must never be open on a wide
+  // screen: an open (even if CSS-hidden) dialog traps focus and moves the caret
+  // back to the start after each keystroke, so typed text came out backwards.
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(() => {
     return localStorage.getItem('theme') === 'dark';
   });
+
+  useEffect(() => {
+    const media = window.matchMedia(MOBILE_QUERY);
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
 
   // Get user info from token
   useEffect(() => {
@@ -195,7 +218,10 @@ export default function MessagesPage() {
             conversations.map((conv) => (
               <div
                 key={conv.matchId}
-                onClick={() => setSelectedMatchId(conv.matchId)}
+                onClick={() => {
+                  setSelectedMatchId(conv.matchId);
+                  setMobileChatOpen(true);
+                }}
                 className={`p-4 border-b cursor-pointer transition ${
                   isDarkMode ? 'border-gray-700 hover:bg-gray-700' : 'border-gray-100 hover:bg-gray-50'
                 } ${
@@ -262,10 +288,7 @@ export default function MessagesPage() {
                         {!isOwn && <p className="text-xs font-semibold mb-1 opacity-70">{senderName}</p>}
                         <p className="text-sm break-words">{msg.content}</p>
                         <p className="text-xs opacity-70 mt-1">
-                          {new Date(msg.created_at).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
+                          {sentAt(msg)}
                         </p>
                       </div>
                     </div>
@@ -310,10 +333,10 @@ export default function MessagesPage() {
       </div>
 
       {/* Mobile: Chat Modal */}
-      {selectedMatchId && (
+      {isMobile && selectedMatchId && (
         <Dialog
-          open={Boolean(selectedMatchId)}
-          onClose={() => setSelectedMatchId(null)}
+          open={mobileChatOpen}
+          onClose={() => setMobileChatOpen(false)}
           className="md:hidden fixed inset-0 z-50"
         >
           <div className="fixed inset-0 bg-black/25" aria-hidden="true" />
@@ -324,7 +347,7 @@ export default function MessagesPage() {
                   {conversations.find(c => c.matchId === selectedMatchId)?.otherPerson.name}
                 </h2>
                 <button
-                  onClick={() => setSelectedMatchId(null)}
+                  onClick={() => setMobileChatOpen(false)}
                   className="text-white hover:bg-orange-500/20 p-2 rounded"
                 >
                   ✕
@@ -353,10 +376,7 @@ export default function MessagesPage() {
                           {!isOwn && <p className="text-xs font-semibold mb-1 opacity-70">{senderName}</p>}
                           <p className="text-sm break-words">{msg.content}</p>
                           <p className="text-xs opacity-70 mt-1">
-                            {new Date(msg.created_at).toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
+                            {sentAt(msg)}
                           </p>
                         </div>
                       </div>
@@ -372,7 +392,6 @@ export default function MessagesPage() {
                     onChange={(e) => setNewMessage(e.target.value)}
                     placeholder={canSend ? 'Type a message...' : 'This pairing has ended; history is read-only'}
                     disabled={!canSend}
-                    autoFocus
                     rows={2}
                     className={`flex-1 px-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-200 text-base resize-none ${
                       isDarkMode

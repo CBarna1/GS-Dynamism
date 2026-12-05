@@ -3,6 +3,7 @@ const Mentor = require('../models/Mentor');
 const Mentee = require('../models/Mentee');
 const Match = require('../models/Match');
 const ProgressEntry = require('../models/ProgressEntry');
+const { User, MentorApplication } = require('../models');
 
 // Get dashboard statistics
 exports.getStats = async (req, res) => {
@@ -69,12 +70,49 @@ exports.getStats = async (req, res) => {
       attributes: ['id', 'mentor_id', 'mentee_id', 'match_date', 'status']
     });
 
+    // Mentor status: each mentor with their account status and current pairings
+    const mentorRows = await Mentor.findAll({
+      attributes: ['id', 'status'],
+      include: [{ model: User, as: 'User', attributes: ['first_name', 'last_name', 'email'] }],
+    });
+    const activePairings = await Match.findAll({
+      where: { status: 'active' },
+      attributes: ['mentor_id', 'mentee_id'],
+      include: [{ model: Mentee, as: 'Mentee', attributes: ['first_name', 'last_name'] }],
+    });
+    const menteesByMentor = new Map();
+    activePairings.forEach((m) => {
+      const names = menteesByMentor.get(m.mentor_id) || [];
+      if (m.Mentee) names.push(`${m.Mentee.first_name} ${m.Mentee.last_name}`);
+      menteesByMentor.set(m.mentor_id, names);
+    });
+    const mentorStatus = mentorRows
+      .map((mentor) => {
+        const mentees = menteesByMentor.get(mentor.id) || [];
+        return {
+          id: mentor.id,
+          name: mentor.User ? `${mentor.User.first_name} ${mentor.User.last_name}` : `Mentor #${mentor.id}`,
+          email: mentor.User?.email || '',
+          status: mentor.status,
+          activeMentees: mentees,
+          // paired: has at least one active pairing; available: active with none; inactive: switched off
+          availability: mentor.status !== 'active' ? 'inactive' : (mentees.length > 0 ? 'paired' : 'available'),
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const pendingMentorApplications = await MentorApplication.count({ where: { status: 'pending' } });
+
     res.json({
       success: true,
       data: {
         mentors: {
           total: totalMentors,
           active: activeMentors,
+          inactive: totalMentors - activeMentors,
+          paired: mentorStatus.filter((m) => m.availability === 'paired').length,
+          available: mentorStatus.filter((m) => m.availability === 'available').length,
+          pendingApplications: pendingMentorApplications,
+          list: mentorStatus,
         },
         mentees: {
           total: totalMentees,
