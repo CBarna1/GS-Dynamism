@@ -12,6 +12,10 @@ echo "────────────────────────�
 # 1. Pull latest code from Git
 cd "$APP_DIR"
 echo "[1/5] Pulling latest code..."
+# frontend/dist is rebuilt below, so discard the previous build first;
+# otherwise it blocks the pull. (Uploads live in backend/public/uploads.)
+git checkout -- frontend/dist
+git clean -fdq frontend/dist
 git pull origin main
 
 # 2. Install/update backend dependencies
