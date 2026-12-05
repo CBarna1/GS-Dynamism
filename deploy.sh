@@ -16,17 +16,19 @@ echo "[1/5] Pulling latest code..."
 # otherwise it blocks the pull. (Uploads live in backend/public/uploads.)
 git checkout -- frontend/dist
 git clean -fdq frontend/dist
+# Lock files come from Git; discard any copy rewritten by an earlier install
+git checkout -- frontend/package-lock.json backend/package-lock.json
 git pull origin main
 
 # 2. Install/update backend dependencies
 echo "[2/5] Installing backend dependencies..."
 cd "$APP_DIR/backend"
-npm install --omit=dev
+npm ci --omit=dev   # exact versions from package-lock.json; never rewrites it
 
 # 3. Install frontend dependencies and build
 echo "[3/5] Building frontend..."
 cd "$APP_DIR/frontend"
-npm install
+npm ci
 npm run build
 
 # 4. Run any pending database scripts (safe to re-run)
