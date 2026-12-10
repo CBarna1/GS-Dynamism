@@ -59,3 +59,11 @@ test('migration adds columns, cohort 6, hashes and is idempotent', async () => {
   assert.equal(closed[0].value, 'Applications are currently closed. Follow us for the next intake.');
   assert.ok(!logs.some((l) => /error/i.test(l)));
 });
+
+test('warns when applications were open under the old date', async () => {
+  const models = await oldSchemaDb();
+  await models.Content.create({ key: 'apply_open_date', title: 'x', content_type: 'date', value: '2020-01-01T00:00:00Z', section: 'apply', page: 'apply' });
+  const logs = [];
+  await migrateCohorts({ sequelize: models.sequelize, models, log: (l) => logs.push(String(l)) });
+  assert.ok(logs.some((l) => /now closed/.test(l) && /Cohort 7/.test(l)), logs.join(' | '));
+});

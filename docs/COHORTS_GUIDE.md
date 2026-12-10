@@ -12,7 +12,7 @@ Everyone who applies in that window joins that cohort automatically. Only one co
 
 ## Re-applicants (priority)
 
-If someone who applied before (same email) applies again, they're marked **Priority · re-applicant**. Pending priority applicants are listed first on the Mentees page, and hovering the badge shows which cohort they applied to before. Use **Priority re-applicants only** to filter for them.
+If someone whose earlier application was **not accepted** (rejected) applies again with the same email, they're marked **Priority · re-applicant**. Someone whose earlier application is still pending, or who is already in the programme, is told they've already applied. Pending priority applicants are listed first on the Mentees page, and hovering the badge shows which cohort they applied to before. Use **Priority re-applicants only** to filter for them.
 
 ## Assigning existing mentees (one-off)
 
@@ -35,8 +35,10 @@ What happens:
 - Mentees in that cohort are logged out and can't log in again.
 - Their names, emails, phone numbers, passwords and application answers are **erased permanently**. They appear as "Former mentee #id".
 - **Kept:** matches, messages, progress entries, their status and cohort, so mentors keep their read-only history and the cohort's numbers stay in reports.
+- The cohort's active matches are marked **completed**, so its mentors are free to be matched with the next cohort.
+- Closed accounts no longer appear on the Matches page.
 - Mentors aren't affected.
-- If an erased mentee applies again later with the same email, they're still recognised as a priority re-applicant.
+- If an erased mentee applies again later with the same email, they can apply as a new applicant.
 
 This cannot be undone.
 
@@ -49,3 +51,7 @@ IDENTITY_HASH_SECRET=<output of: openssl rand -hex 32>
 ```
 
 The deploy runs `node scripts/migrateCohorts.js`, which adds the new columns, creates Cohort 6 and the closed-message text. It's safe to run more than once.
+
+**After deploying, applications are closed** until you open the next cohort on the Cohorts page (Cohort 6 is created without dates). If the site is taking applications on deploy day, open Cohort 7 straight away. The old "Applications Open Date" content field is no longer used and is hidden.
+
+In Excel, phone numbers starting with `+` show a leading `'`. This keeps Excel from treating them as numbers or formulas.

@@ -43,6 +43,9 @@ async function migrateCohorts({ sequelize, models, currentCohortNumber = 6, log 
   if (rows.length) log(`Filled email_hash for ${rows.length} mentees`);
 
   const openDate = await models.Content.findOne({ where: { key: 'apply_open_date' } });
+  if (openDate && openDate.value && new Date(openDate.value) <= new Date()) {
+    log(`WARNING: applications were open (apply_open_date ${openDate.value} has passed). They are now closed until an admin opens Cohort ${currentCohortNumber + 1} on the Cohorts page.`);
+  }
   if (openDate && openDate.value && new Date(openDate.value) > new Date()) {
     log(`WARNING: apply_open_date is set to ${openDate.value}. It is no longer used: open applications for the next cohort on the Cohorts page instead.`);
   }

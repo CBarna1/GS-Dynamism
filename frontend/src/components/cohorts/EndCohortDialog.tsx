@@ -65,8 +65,8 @@ export default function EndCohortDialog({ cohort, onClose, onEnded }: Props) {
           {summary ? (
             <p className="mb-3">
               {summary.mentees} mentees, {summary.matches} matches, {summary.progress_entries} progress entries
-              and {summary.messages} messages. Matches, progress entries and messages are kept; mentees&apos; personal
-              details are erased.
+              and {summary.messages} messages. Matches, progress entries and messages are kept (active matches are marked completed, so mentors are
+              free for the next cohort); mentees&apos; personal details are erased.
             </p>
           ) : (
             <p className="mb-3 text-gray-500">Loading…</p>

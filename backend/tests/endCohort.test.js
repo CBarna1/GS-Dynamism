@@ -81,6 +81,7 @@ test('anonymises the cohort and keeps what was shared', async () => {
   assert.equal(msg.content, 'My story');
   assert.equal(await m.ProgressEntry.count({ where: { mentee_id: jane.id } }), 1);
   assert.equal(await m.Match.count({ where: { mentee_id: jane.id } }), 1);
+  assert.equal((await m.Match.findByPk(match.id)).status, 'completed', 'active matches complete so the mentor is free');
 
   await c6.reload();
   assert.equal(new Date(c6.ended_at).getTime(), NOW.getTime());

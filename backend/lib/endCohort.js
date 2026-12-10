@@ -22,7 +22,7 @@ async function cohortSummary(models, cohortId, now = new Date()) {
 }
 
 async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new Date()) {
-  const { Cohort, Mentee, sequelize } = models;
+  const { Cohort, Mentee, Match, sequelize } = models;
   const cohort = await findCohort(models, cohortId);
   if (String(confirmNumber ?? '').trim() !== String(cohort.number)) {
     throw new CohortError(400, 'Type the cohort number to confirm');
@@ -55,6 +55,13 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
         email_verified: false,
         anonymised_at: now,
       }, { transaction });
+    }
+    // Finish the cohort's pairings so its mentors can be matched with the next cohort (records kept)
+    if (mentees.length) {
+      await Match.update(
+        { status: 'completed' },
+        { where: { mentee_id: { [Op.in]: mentees.map((x) => x.id) }, status: 'active' }, transaction },
+      );
     }
     return { anonymised: mentees.length };
   });

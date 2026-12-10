@@ -62,6 +62,10 @@ router.post('/', authMiddleware, adminOnly, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Mentor not found or inactive' });
     }
 
+    if (mentee && mentee.anonymised_at) {
+      return res.status(400).json({ success: false, message: "This mentee's account has been closed" });
+    }
+
     if (!mentee || !MATCHABLE_MENTEE_STATUSES.includes(mentee.application_status)) {
       return res.status(400).json({ success: false, message: 'Mentee not found or not eligible for matching' });
     }
@@ -147,7 +151,7 @@ router.get('/unmatched', authMiddleware, adminOnly, async (req, res) => {
     });
 
     // Approved/active mentees without an active match
-    const menteeWhere = { application_status: MATCHABLE_MENTEE_STATUSES };
+    const menteeWhere = { application_status: MATCHABLE_MENTEE_STATUSES, anonymised_at: null }; // closed accounts can't be matched
     if (busyMenteeIds.length) menteeWhere.id = { [Op.notIn]: busyMenteeIds };
 
     const unmatchedMentees = await Mentee.findAll({
