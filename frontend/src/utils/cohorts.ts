@@ -86,3 +86,32 @@ export function filenameFromDisposition(header: string | undefined | null, fallb
   const match = header?.match(/filename="?([^";]+)"?/i);
   return match ? match[1] : fallback;
 }
+
+export type CohortFilter = 'all' | 'none' | number;
+
+/** Reads the Mentees page's ?cohort= value: "none", a cohort number, or anything else → all. */
+export function parseCohortParam(value: string | null): CohortFilter {
+  if (value === 'none') return 'none';
+  const n = Number(value);
+  return value && Number.isInteger(n) && n > 0 ? n : 'all';
+}
+
+interface FilterableMentee {
+  cohort_number?: number | null;
+  priority?: boolean;
+  application_status: string;
+  anonymised_at?: string | null;
+}
+
+/** Mentees page filters. "none" means waiting for a cohort, so closed accounts are left out. */
+export function filterMentees<T extends FilterableMentee>(
+  mentees: T[],
+  { cohort, priorityOnly, status }: { cohort: CohortFilter; priorityOnly: boolean; status: string },
+): T[] {
+  return mentees.filter((m) => {
+    if (cohort === 'none' && (m.cohort_number != null || m.anonymised_at)) return false;
+    if (typeof cohort === 'number' && m.cohort_number !== cohort) return false;
+    if (priorityOnly && !m.priority) return false;
+    return status === 'all' || m.application_status === status;
+  });
+}
