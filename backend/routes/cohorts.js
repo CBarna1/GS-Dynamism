@@ -1,0 +1,42 @@
+const express = require('express');
+const models = require('../models');
+const { authMiddleware, adminOnly } = require('../middleware/auth');
+const svc = require('../lib/cohortService');
+
+const router = express.Router();
+const admin = [authMiddleware, adminOnly];
+
+/** Wraps a handler: sends `{ success, data }`, maps CohortError to its status. */
+const handle = (fn, status = 200) => async (req, res) => {
+  try {
+    const data = await fn(req, res);
+    if (!res.headersSent) res.status(status).json({ success: true, data });
+  } catch (err) {
+    if (err instanceof svc.CohortError) {
+      return res.status(err.status).json({ success: false, message: err.message });
+    }
+    console.error('Cohorts error:', err);
+    res.status(500).json({ success: false, message: 'Something went wrong' });
+  }
+};
+
+// Public: what the application page should show
+router.get('/intake', handle(async () => {
+  const { state, cohort } = await svc.currentIntake(models);
+  if (!cohort) return { state };
+  return { state, number: cohort.number, opens_at: cohort.applications_open_at, closes_at: cohort.applications_close_at };
+}));
+
+router.get('/', admin, handle(() => svc.listCohorts(models)));
+
+router.post('/open', admin, handle((req) =>
+  svc.openApplications(models, { number: req.body.number, opensAt: req.body.opens_at, closesAt: req.body.closes_at }), 201));
+
+router.post('/past', admin, handle((req) => svc.addPastCohort(models, { number: req.body.number }), 201));
+
+router.put('/:id/dates', admin, handle((req) =>
+  svc.updateDates(models, req.params.id, { opensAt: req.body.opens_at, closesAt: req.body.closes_at })));
+
+router.post('/:id/close-now', admin, handle((req) => svc.closeNow(models, req.params.id)));
+
+module.exports = router;
