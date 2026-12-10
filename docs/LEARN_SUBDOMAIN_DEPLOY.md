@@ -53,12 +53,18 @@ sudo nginx -t && sudo systemctl reload nginx
 ## 3. SSL certificate
 
 ```bash
-sudo certbot certonly --webroot -w /var/www/certbot -d learn.guidingstarszm.com
+sudo certbot certonly --webroot -w /var/www/certbot -d learn.guidingstarszm.com   --deploy-hook "systemctl reload nginx"
 # Expect: "Successfully received certificate" and a path under
 # /etc/letsencrypt/live/learn.guidingstarszm.com/
 ```
 
-Renewal is automatic, the same way it is for www.
+Renewal is automatic. The `--deploy-hook` makes Nginx reload after each renewal, so it
+starts using the new certificate (without it, Nginx could keep serving the old one until it expires).
+Check that renewal will work:
+
+```bash
+sudo certbot renew --dry-run --cert-name learn.guidingstarszm.com
+```
 
 ## 4. Install the full Nginx config
 
