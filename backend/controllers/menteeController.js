@@ -1,4 +1,7 @@
-const { Mentee, Mentor, User, Content } = require('../models/index');
+const models = require('../models/index');
+const { Mentee, Mentor, User } = models;
+const { registerApplication } = require('../lib/applications');
+const { CohortError } = require('../lib/cohortService');
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
 const crypto = require('crypto');
@@ -53,37 +56,18 @@ exports.createMentee = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Incorrect or expired captcha answer. Please try again.' });
     }
 
-    // Reject if the admin has set a future application-open date
-    const openDateField = await Content.findOne({ where: { key: 'apply_open_date' } });
-    if (openDateField && openDateField.value) {
-      const openDate = new Date(openDateField.value);
-      if (!isNaN(openDate.getTime()) && new Date() < openDate) {
-        return res.status(403).json({ success: false, message: 'Applications are not open yet.' });
-      }
-    }
+    // Cohort intake: must be open; tags the cohort and flags rejected re-applicants
+    const mentee = await registerApplication(models, { first_name, last_name, email, phone, background, goals, preferences });
 
-    const existingMentee = await Mentee.findOne({ where: { email } });
-    if (existingMentee) {
-      return res.status(400).json({ success: false, message: 'Email already registered.' });
-    }
-
-    const mentee = await Mentee.create({
-      first_name,
-      last_name,
-      email,
-      phone: phone || null,
-      background: background || '',
-      goals: goals || '',
-      preferences: preferences || '',
-      password_hash: null,  // No password yet - will be set after admin approval
-      application_status: 'pending',
-      email_verified: false,
-      verification_token: null,
-      verification_token_expires: null
+    res.status(201).json({
+      success: true,
+      message: 'Application submitted! You will receive an email once approved.',
+      data: { id: mentee.id, first_name: mentee.first_name, cohort_id: mentee.cohort_id },
     });
-
-    res.status(201).json({ success: true, message: 'Application submitted! You will receive an email once approved.', data: mentee });
   } catch (error) {
+    if (error instanceof CohortError) {
+      return res.status(error.status).json({ success: false, message: error.message });
+    }
     console.error('Create Mentee Error:', error);
     res.status(400).json({ success: false, message: error.message });
   }
