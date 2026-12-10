@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { Dialog } from '@headlessui/react';
 import { getStoredSession } from '../../utils/authToken';
+import { startPolling } from '../../utils/poller';
 
 interface Message {
   id: number;
@@ -89,8 +90,8 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!user) return;
     fetchConversations();
-    const interval = setInterval(fetchConversations, 5000); // Refresh every 5s
-    return () => clearInterval(interval);
+    // Refresh every 15s, paused while the tab is hidden (keeps server load low)
+    return startPolling(fetchConversations, 15_000);
   }, [user]);
 
   // Auto-select first conversation when available
@@ -123,8 +124,8 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!selectedMatchId || !user) return;
     fetchMessages();
-    const interval = setInterval(fetchMessages, 3000); // Refresh every 3s
-    return () => clearInterval(interval);
+    // Refresh every 10s, paused while the tab is hidden (keeps server load low)
+    return startPolling(fetchMessages, 10_000);
   }, [selectedMatchId, user]);
 
   const fetchMessages = async () => {
