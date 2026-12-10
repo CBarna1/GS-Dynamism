@@ -2,6 +2,19 @@ const models = require('../models/index');
 const { Mentee, Mentor, User } = models;
 const { registerApplication } = require('../lib/applications');
 const { CohortError } = require('../lib/cohortService');
+const { assignCohort, listMenteesForAdmin, editableFields } = require('../lib/menteeCohorts');
+
+/** PUT /api/mentees/cohort  { mentee_ids, cohort_id }: bulk-assign mentees to a cohort. */
+exports.assignCohort = async (req, res) => {
+  try {
+    const result = await assignCohort(models, { menteeIds: req.body.mentee_ids, cohortId: req.body.cohort_id });
+    res.json({ success: true, data: result });
+  } catch (error) {
+    if (error instanceof CohortError) return res.status(error.status).json({ success: false, message: error.message });
+    console.error('Assign cohort error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
 const crypto = require('crypto');
@@ -16,9 +29,8 @@ const generateVerificationToken = () => crypto.randomBytes(32).toString('hex');
  */
 exports.getAllMentees = async (req, res) => {
   try {
-    const mentees = await Mentee.findAll({
-      order: [['created_at', 'DESC']],
-    });
+    // Pending re-applicants first, then newest; includes cohort numbers
+    const mentees = await listMenteesForAdmin(models);
     res.json({ success: true, data: mentees });
   } catch (error) {
     console.error('Error fetching mentees:', error);
@@ -83,6 +95,15 @@ exports.updateMentee = async (req, res) => {
 
     const mentee = await Mentee.findByPk(id);
     if (!mentee) return res.status(404).json({ success: false, message: 'Mentee not found' });
+    if (mentee.anonymised_at) {
+      return res.status(409).json({ success: false, message: "This mentee's account has been closed" });
+    }
+
+    // Cohort changes follow the cohort rules (no ended cohorts)
+    if (req.body.cohort_id !== undefined && req.body.cohort_id !== mentee.cohort_id) {
+      await assignCohort(models, { menteeIds: [mentee.id], cohortId: req.body.cohort_id });
+    }
+    const changes = editableFields(req.body);
 
     const oldStatus = mentee.application_status;
     const newStatus = application_status;
@@ -110,7 +131,7 @@ exports.updateMentee = async (req, res) => {
       }
     } 
     else if (newStatus === 'rejected' && oldStatus !== 'rejected') {
-      await mentee.update(req.body);
+      await mentee.update(changes);
       try {
         await sendRejectionEmail(mentee.email, mentee.first_name);
       } catch (emailErr) {
@@ -118,13 +139,14 @@ exports.updateMentee = async (req, res) => {
       }
     } 
     else {
-      await mentee.update(req.body);
+      await mentee.update(changes);
     }
 
     const updatedMentee = await Mentee.findByPk(id);
     res.json({ success: true, data: updatedMentee });
 
   } catch (error) {
+    if (error instanceof CohortError) return res.status(error.status).json({ success: false, message: error.message });
     console.error('Update Mentee Error:', error);
     res.status(500).json({ success: false, message: error.message });
   }
