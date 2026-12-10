@@ -144,10 +144,16 @@ export default function Cohorts() {
                           Close now
                         </button>
                       )}
-                      {c.status === 'running' && (
+                      {c.status === 'running' && c.mentee_count > 0 && (
                         <button type="button" className="text-sm font-medium text-red-600 hover:underline"
                           onClick={() => setDialog({ kind: 'end', cohort: c })}>
                           End cohort
+                        </button>
+                      )}
+                      {c.status === 'ended' && c.mentee_count === 0 && (
+                        <button type="button" className={linkButton}
+                          onClick={() => run(() => api.post(`/cohorts/${c.id}/reopen`), `Cohort ${c.number} reopened. You can assign mentees to it now.`)}>
+                          Reopen
                         </button>
                       )}
                     </div>

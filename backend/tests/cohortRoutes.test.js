@@ -68,3 +68,10 @@ test('summary then end a cohort', async () => {
   await c5.reload();
   assert.equal(c5.ended_by, 1);
 });
+
+test('reopen route', async () => {
+  const c3 = await m.Cohort.create({ number: 3, ended_at: new Date() });
+  const res = await app.request('POST', `/api/cohorts/${c3.id}/reopen`, { token: adminToken() });
+  assert.equal(res.status, 200);
+  assert.equal((await app.request('POST', `/api/cohorts/${c3.id}/reopen`)).status, 401);
+});

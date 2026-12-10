@@ -67,3 +67,20 @@ test('warns when applications were open under the old date', async () => {
   await migrateCohorts({ sequelize: models.sequelize, models, log: (l) => logs.push(String(l)) });
   assert.ok(logs.some((l) => /now closed/.test(l) && /Cohort 7/.test(l)), logs.join(' | '));
 });
+
+test('startup: an old database is migrated before sync (no crash loop)', async () => {
+  const { prepareDatabase } = require('../lib/prepareDatabase');
+  const models = await oldSchemaDb();
+  await prepareDatabase(models, () => {});
+  const cols = await models.sequelize.getQueryInterface().describeTable('mentees');
+  assert.ok(cols.email_hash);
+  assert.equal(await models.Cohort.count(), 1);
+});
+
+test('startup: a brand-new empty database', async () => {
+  const { prepareDatabase } = require('../lib/prepareDatabase');
+  const models = await freshDb();
+  await models.sequelize.getQueryInterface().dropAllTables();
+  await prepareDatabase(models, () => {});
+  assert.equal((await models.Cohort.findAll())[0].number, 6);
+});

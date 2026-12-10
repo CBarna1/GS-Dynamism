@@ -40,7 +40,7 @@ What happens:
 - Mentors aren't affected.
 - If an erased mentee applies again later with the same email, they can apply as a new applicant.
 
-This cannot be undone.
+This cannot be undone. **End cohort** only appears once a cohort has mentees in it. If a cohort was ended while it had nobody in it, it shows **Reopen** so you can still assign mentees to it.
 
 ## One-time server step
 
