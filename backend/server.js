@@ -7,7 +7,9 @@ require('dotenv').config();
 const { initializeDatabase } = require('./config/db'); 
 
 // 2. Import the models index (this handles connection AND associations)
-const { sequelize } = require('./models/index'); 
+const models = require('./models/index');
+const { sequelize } = models;
+const { prepareDatabase } = require('./lib/prepareDatabase');
 
 // 3. Import SEO routes
 const setupSEORoutes = require('./routes/seo');
@@ -80,9 +82,8 @@ async function startServer() {
     await sequelize.authenticate();
     console.log('✓ MySQL connected successfully and associations initialized');
 
-    // C. Sync database
-    // Change alter to true once if you recently changed column names, then back to false
-    await sequelize.sync({ alter: false }); 
+    // C. Migrate (cohorts columns) and sync tables, in the order that can't crash on deploy
+    await prepareDatabase(models);
     console.log('✓ Database tables synced');
 
     // D. Start server
