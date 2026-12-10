@@ -3,7 +3,7 @@ const models = require('../models');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
 const svc = require('../lib/cohortService');
 const { buildCohortExport } = require('../lib/cohortExport');
-const { endCohort, cohortSummary } = require('../lib/endCohort');
+const { endCohort, cohortSummary, reopenCohort } = require('../lib/endCohort');
 
 const router = express.Router();
 const admin = [authMiddleware, adminOnly];
@@ -53,6 +53,8 @@ router.put('/:id/dates', admin, handle((req) =>
   svc.updateDates(models, req.params.id, { opensAt: req.body.opens_at, closesAt: req.body.closes_at })));
 
 router.post('/:id/close-now', admin, handle((req) => svc.closeNow(models, req.params.id)));
+
+router.post('/:id/reopen', admin, handle((req) => reopenCohort(models, req.params.id)));
 
 router.get('/:id/summary', admin, handle((req) => cohortSummary(models, req.params.id)));
 

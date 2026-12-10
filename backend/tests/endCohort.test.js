@@ -120,3 +120,24 @@ test('summary counts', async () => {
     number: 6, status: 'running', mentees: 3, matches: 1, progress_entries: 1, messages: 1,
   });
 });
+
+test('an empty cohort cannot be ended', async () => {
+  const empty = await m.Cohort.create({ number: 4 });
+  await rejects(endCohort(m, { cohortId: empty.id, confirmNumber: 4, adminId: 1 }, NOW), 409,
+    'Cohort 4 has no mentees. Assign mentees before ending it.');
+  await empty.reload();
+  assert.equal(empty.ended_at, null);
+});
+
+test('an ended cohort with no mentees can be reopened; one with mentees cannot', async () => {
+  const { reopenCohort } = require('../lib/endCohort');
+  const empty = await m.Cohort.create({ number: 4, ended_at: NOW, ended_by: 1 });
+  await reopenCohort(m, empty.id);
+  await empty.reload();
+  assert.equal(empty.ended_at, null);
+  assert.equal(empty.ended_by, null);
+
+  await endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 1 }, NOW);
+  await rejects(reopenCohort(m, c6.id), 409, 'Only an ended cohort with no mentees can be reopened');
+  await rejects(reopenCohort(m, c7.id), 409, 'Only an ended cohort with no mentees can be reopened');
+});

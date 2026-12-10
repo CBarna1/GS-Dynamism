@@ -30,6 +30,9 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
   if (cohortStatus(cohort, now) !== 'running') {
     throw new CohortError(409, 'Only a running cohort can be ended');
   }
+  if ((await Mentee.count({ where: { cohort_id: cohort.id } })) === 0) {
+    throw new CohortError(409, `Cohort ${cohort.number} has no mentees. Assign mentees before ending it.`);
+  }
 
   return sequelize.transaction(async (transaction) => {
     // Claim the cohort atomically: of two simultaneous requests only one updates the row
@@ -67,4 +70,15 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
   });
 }
 
-module.exports = { endCohort, cohortSummary };
+/** Undo an end that changed nobody: allowed only while the cohort has no mentees at all. */
+async function reopenCohort(models, cohortId) {
+  const cohort = await findCohort(models, cohortId);
+  const hasMentees = (await models.Mentee.count({ where: { cohort_id: cohort.id } })) > 0;
+  if (!cohort.ended_at || hasMentees) {
+    throw new CohortError(409, 'Only an ended cohort with no mentees can be reopened');
+  }
+  await cohort.update({ ended_at: null, ended_by: null });
+  return { reopened: true };
+}
+
+module.exports = { endCohort, cohortSummary, reopenCohort };
