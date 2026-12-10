@@ -1,8 +1,8 @@
 // src/pages/MenteeLogin.tsx
 import { useState, useContext, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
-import api from '../services/api';
+import { AuthContext } from '../../context/AuthContext';
+import api from '../../services/api';
 
 function MenteeLogin() {
   const [email, setEmail] = useState('');

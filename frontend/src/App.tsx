@@ -1,7 +1,9 @@
 // src/App.tsx
-import { type JSX, useContext } from 'react';
+import { type JSX, Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AuthContext } from './context/AuthContext';
+import { ProtectedRoute, GuestRoute } from './routes/guards';
+import { sharedRoutes } from './routes/sharedRoutes';
+import { areaForPath, crossHostTarget, currentHostKind, hostEnv } from './portal/hosts';
 
 // Pages & Components
 import Sidebar from './components/Sidebar';
@@ -21,99 +23,21 @@ import ApplyPage from './pages/ApplyPage';
 import Contact from './pages/Contact';
 import Graduation from './pages/Graduation';
 import Matches from './pages/Matches';
-import MenteeDashboard from './pages/MenteeDashboard';
-import MenteeLogin from './pages/MenteeLogin';
 import Mentees from './pages/Mentees';
 import Mentors from './pages/Mentors';
 import Progress from './pages/Progress';
 import ContentManagement from './pages/ContentManagement';
-import ResendVerification from './pages/ResendVerification';
 import Team from './pages/Team';
-import VerifyEmail from './pages/VerifyEmail';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
 import Testimonials from './pages/Testimonials';
 import ContactSubmissions from './pages/ContactSubmissions';
 import MentorApply from './pages/MentorApply';
 import MentorApplications from './pages/MentorApplications';
-import MentorLogin from './pages/MentorLogin';
-import MentorPortal from './pages/MentorPortal';
-import SetPasswordPage from './pages/SetPasswordPage';
-import MessagesPage from './pages/MessagesPage';
-import EditMentorProfile from './pages/EditMentorProfile';
-import ChangeMentorPassword from './pages/ChangeMentorPassword';
 import ChangeAdminPassword from './pages/ChangeAdminPassword';
 
+// Portal (learn.*) is a separate chunk: www visitors never download it
+const PortalApp = lazy(() => import('./portal/PortalApp'));
+
 // --- HELPER COMPONENTS ---
-
-/**
- * Prevents loops by ensuring we don't redirect if we are already 
- * where we need to be.
- */
-function ProtectedRoute({ children, requiredRole }: { children: JSX.Element; requiredRole: string }) {
-  const context = useContext(AuthContext);
-  
-  if (!context) {
-    return <Navigate to="/login" replace />;
-  }
-
-  const { token, role, isLoading } = context;
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-gray-600">Loading...</div>
-      </div>
-    );
-  }
-
-  // Not logged in
-  if (!token) {
-    if (requiredRole === 'admin') {
-      return <Navigate to="/login" replace />;
-    } else if (requiredRole === 'mentor') {
-      return <Navigate to="/mentor/login" replace />;
-    } else {
-      return <Navigate to="/mentee/login" replace />;
-    }
-  }
-
-  // Logged in but wrong role
-  if (role && role.toLowerCase() !== requiredRole.toLowerCase()) {
-    if (role.toLowerCase() === 'admin') {
-      return <Navigate to="/dashboard" replace />;
-    } else if (role.toLowerCase() === 'mentor') {
-      return <Navigate to="/mentor/portal" replace />;
-    } else {
-      return <Navigate to="/mentee/dashboard" replace />;
-    }
-  }
-
-  // All checks passed
-  return children;
-}
-
-/**
- * GuestRoute: skips a login page only when the existing session belongs to
- * that same portal. Someone else's session on a shared device (e.g. an admin
- * still signed in) never redirects a mentee/mentor into another portal; the
- * login form is shown instead and a successful login replaces that session.
- */
-function GuestRoute({ children, portal }: { children: JSX.Element; portal: 'admin' | 'mentor' | 'mentee' }) {
-  const context = useContext(AuthContext);
-  if (!context || context.isLoading) return null;
-
-  if (context.token && context.role?.toLowerCase() === portal) {
-    const homeByRole: Record<string, string> = {
-      admin: '/dashboard',
-      mentor: '/mentor/portal',
-      mentee: '/mentee/dashboard',
-    };
-    return <Navigate to={homeByRole[portal]} replace />;
-  }
-
-  return children;
-}
 
 /**
  * Admin Layout with Sidebar
@@ -129,13 +53,6 @@ function AdminLayout({ children }: { children: JSX.Element }) {
       </main>
     </div>
   );
-}
-
-/**
- * Mentee Layout WITHOUT Sidebar (already has its own header)
- */
-function MenteeLayout({ children }: { children: JSX.Element }) {
-  return <>{children}</>;
 }
 
 /**
@@ -162,7 +79,33 @@ function RootRedirect() {
  * re-rendered, which is driven by AuthContext, not by route changes).
  */
 function AppRoutes() {
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
+  const hostKind = currentHostKind();
+  const crossHost = crossHostTarget(pathname + search + hash, hostKind, hostEnv);
+
+  // A page that belongs to the other host (www <-> learn): full-page move there.
+  // The server already redirects direct visits; this covers in-app navigation.
+  useEffect(() => {
+    if (crossHost) window.location.replace(crossHost);
+  }, [crossHost]);
+  if (crossHost) return null;
+
+  if (hostKind === 'portal' || areaForPath(pathname) === 'portal') {
+    return (
+      <>
+        <ScrollToTop />
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-gray-600">Loading...</div>}>
+          <PortalApp />
+        </Suspense>
+      </>
+    );
+  }
+
+  return <SiteRoutes pathname={pathname} />;
+}
+
+/** Public site + admin (www). */
+function SiteRoutes({ pathname }: { pathname: string }) {
 
   // Don't show navbar in admin routes (they have their own layout), portal routes (dashboards, messages, settings), or on login pages
   const isAdminRoute = pathname.startsWith('/dashboard') ||
@@ -178,15 +121,9 @@ function AppRoutes() {
                        pathname.startsWith('/team-management') ||
                        pathname.startsWith('/testimonial-management') ||
                        pathname.startsWith('/graduation-management');
-  const isPortalRoute = pathname.startsWith('/mentee/dashboard') ||
-                        pathname.startsWith('/mentee/messages') ||
-                        pathname.startsWith('/mentor/portal') ||
-                        pathname.startsWith('/mentor/messages') ||
-                        pathname.startsWith('/mentor/edit-profile') ||
-                        pathname.startsWith('/mentor/change-password');
-  const isLoginPage = pathname === '/login' || pathname === '/mentee/login' || pathname.startsWith('/mentor/login');
-  const isActivationPage = pathname.startsWith('/activate') || pathname === '/verify-email' || pathname.startsWith('/mentee/set-password');
-  const showNavbar = !isAdminRoute && !isPortalRoute && !isLoginPage && !isActivationPage && pathname !== '/messages';
+  const isLoginPage = pathname === '/login';
+  const isActivationPage = pathname === '/verify-email';
+  const showNavbar = !isAdminRoute && !isLoginPage && !isActivationPage && pathname !== '/messages';
 
   return (
     <>
@@ -198,24 +135,17 @@ function AppRoutes() {
   <Route path="/about" element={<PublicLayout><About /></PublicLayout>} />
   <Route path="/blog" element={<PublicLayout><Blog /></PublicLayout>} />
   <Route path="/blog/:slug" element={<PublicLayout><BlogPost /></PublicLayout>} />
-  <Route path="/activate/:token" element={<VerifyEmail />} />
   <Route path="/apply" element={<PublicLayout><ApplyPage /></PublicLayout>} />
   <Route path="/mentor-apply" element={<PublicLayout><MentorApply /></PublicLayout>} />
   <Route path="/contact" element={<PublicLayout><Contact /></PublicLayout>} />
   <Route path="/graduation" element={<PublicLayout><Graduation /></PublicLayout>} />
   <Route path="/team" element={<PublicLayout><Team /></PublicLayout>} />
   <Route path="/testimonials" element={<PublicLayout><Testimonials /></PublicLayout>} />
-  <Route path="/verify-email" element={<VerifyEmail />} />
-  <Route path="/resend-verification" element={<PublicLayout><ResendVerification /></PublicLayout>} />
-  <Route path="/forgot-password" element={<PublicLayout><ForgotPassword /></PublicLayout>} />
-  <Route path="/reset-password/:token" element={<PublicLayout><ResetPassword /></PublicLayout>} />
+        {sharedRoutes((el) => <PublicLayout>{el}</PublicLayout>)}
 
         {/* Guest routes */}
         <Route path="/login" element={<GuestRoute portal="admin"><Login /></GuestRoute>} />
         <Route path="/admin-login" element={<GuestRoute portal="admin"><Login /></GuestRoute>} />
-        <Route path="/mentee/login" element={<GuestRoute portal="mentee"><MenteeLogin /></GuestRoute>} />
-        <Route path="/mentee/set-password/:token" element={<SetPasswordPage />} />
-        <Route path="/mentor/login" element={<GuestRoute portal="mentor"><MentorLogin /></GuestRoute>} />
 
         {/* Admin Routes - WITH Sidebar */}
         <Route path="/dashboard" element={
@@ -281,40 +211,6 @@ function AppRoutes() {
         <Route path="/graduation-management" element={
           <ProtectedRoute requiredRole="admin">
             <AdminLayout><GraduationManagement /></AdminLayout>
-          </ProtectedRoute>
-        } />
-
-        {/* Mentee Routes - WITHOUT Sidebar (has its own header) */}
-        <Route path="/mentee/dashboard" element={
-          <ProtectedRoute requiredRole="mentee">
-            <MenteeLayout><MenteeDashboard /></MenteeLayout>
-          </ProtectedRoute>
-        } />
-        <Route path="/mentee/messages" element={
-          <ProtectedRoute requiredRole="mentee">
-            <MenteeLayout><MessagesPage /></MenteeLayout>
-          </ProtectedRoute>
-        } />
-
-        {/* Mentor Routes - WITHOUT Sidebar (has its own header) */}
-        <Route path="/mentor/portal" element={
-          <ProtectedRoute requiredRole="mentor">
-            <MenteeLayout><MentorPortal /></MenteeLayout>
-          </ProtectedRoute>
-        } />
-        <Route path="/mentor/messages" element={
-          <ProtectedRoute requiredRole="mentor">
-            <MenteeLayout><MessagesPage /></MenteeLayout>
-          </ProtectedRoute>
-        } />
-        <Route path="/mentor/edit-profile" element={
-          <ProtectedRoute requiredRole="mentor">
-            <MenteeLayout><EditMentorProfile /></MenteeLayout>
-          </ProtectedRoute>
-        } />
-        <Route path="/mentor/change-password" element={
-          <ProtectedRoute requiredRole="mentor">
-            <MenteeLayout><ChangeMentorPassword /></MenteeLayout>
           </ProtectedRoute>
         } />
 

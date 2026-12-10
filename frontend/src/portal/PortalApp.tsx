@@ -1,0 +1,43 @@
+/**
+ * The mentee/mentor portal (learn.guidingstarszm.com). Lazy-loaded by App so
+ * public visitors on www never download it.
+ */
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { ProtectedRoute, GuestRoute } from '../routes/guards';
+import { sharedRoutes } from '../routes/sharedRoutes';
+import VerifyEmail from '../pages/VerifyEmail';
+import MenteeLogin from './pages/MenteeLogin';
+import MenteeDashboard from './pages/MenteeDashboard';
+import MentorLogin from './pages/MentorLogin';
+import MentorPortal from './pages/MentorPortal';
+import MessagesPage from './pages/MessagesPage';
+import EditMentorProfile from './pages/EditMentorProfile';
+import ChangeMentorPassword from './pages/ChangeMentorPassword';
+import SetPasswordPage from './pages/SetPasswordPage';
+
+export default function PortalApp() {
+  return (
+    <Routes>
+      {/* Logins and account activation */}
+      <Route path="/mentee/login" element={<GuestRoute portal="mentee"><MenteeLogin /></GuestRoute>} />
+      <Route path="/mentor/login" element={<GuestRoute portal="mentor"><MentorLogin /></GuestRoute>} />
+      <Route path="/mentee/set-password/:token" element={<SetPasswordPage />} />
+      <Route path="/activate/:token" element={<VerifyEmail />} />
+
+      {/* Mentee */}
+      <Route path="/mentee/dashboard" element={<ProtectedRoute requiredRole="mentee"><MenteeDashboard /></ProtectedRoute>} />
+      <Route path="/mentee/messages" element={<ProtectedRoute requiredRole="mentee"><MessagesPage /></ProtectedRoute>} />
+
+      {/* Mentor */}
+      <Route path="/mentor/portal" element={<ProtectedRoute requiredRole="mentor"><MentorPortal /></ProtectedRoute>} />
+      <Route path="/mentor/messages" element={<ProtectedRoute requiredRole="mentor"><MessagesPage /></ProtectedRoute>} />
+      <Route path="/mentor/edit-profile" element={<ProtectedRoute requiredRole="mentor"><EditMentorProfile /></ProtectedRoute>} />
+      <Route path="/mentor/change-password" element={<ProtectedRoute requiredRole="mentor"><ChangeMentorPassword /></ProtectedRoute>} />
+
+      {/* Pages shared with www */}
+      {sharedRoutes((el) => el)}
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
