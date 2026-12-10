@@ -1,20 +1,29 @@
 // backend/middleware/auth.js
 const jwt = require('jsonwebtoken');
 
-const authMiddleware = (req, res, next) => {
+const { isMenteeOpen, CLOSED_MESSAGE } = require('../lib/accountGuard');
+
+const authMiddleware = async (req, res, next) => {
   const token = req.header('Authorization')?.replace('Bearer ', '');
 
   if (!token) {
     return res.status(401).json({ success: false, message: 'No token provided' });
   }
 
+  let decoded;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // { id, email, role }
-    next();
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
   } catch (err) {
     return res.status(401).json({ success: false, message: 'Invalid token' });
   }
+
+  // Mentees from an ended cohort are blocked immediately, not when their token expires
+  if (decoded.role === 'mentee' && !(await isMenteeOpen(require('../models'), decoded.id))) {
+    return res.status(401).json({ success: false, message: CLOSED_MESSAGE });
+  }
+
+  req.user = decoded; // { id, email, role }
+  next();
 };
 
 // Role check middleware (admin only)

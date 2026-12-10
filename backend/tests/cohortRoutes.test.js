@@ -22,7 +22,8 @@ test('intake is public and closed by default', async () => {
 
 test('admin endpoints need an admin token', async () => {
   assert.equal((await app.request('GET', '/api/cohorts')).status, 401);
-  const mentee = tokenFor({ id: 5, role: 'mentee' });
+  const real = await m.Mentee.create({ first_name: 'A', last_name: 'B', email: 'real@x.com' });
+  const mentee = tokenFor({ id: real.id, role: 'mentee' });
   assert.equal((await app.request('GET', '/api/cohorts', { token: mentee })).status, 403);
 });
 

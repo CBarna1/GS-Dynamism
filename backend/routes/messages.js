@@ -17,7 +17,7 @@ const matchIncludes = [
   {
     model: Mentee,
     as: 'Mentee',
-    attributes: ['id', 'first_name', 'last_name', 'email'],
+    attributes: ['id', 'first_name', 'last_name', 'email', 'anonymised_at'],
   },
   {
     model: Mentor,
@@ -104,6 +104,10 @@ router.post('/', authMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, message: `This pairing is ${match.status}; new messages cannot be sent` });
     }
 
+    if (match.Mentee?.anonymised_at) {
+      return res.status(400).json({ success: false, message: "This mentee's account has been closed" });
+    }
+
     const message = await Message.create({
       sender_id: participant.id,
       sender_role: participant.role,
@@ -161,6 +165,7 @@ router.get('/conversations/all', authMiddleware, async (req, res) => {
             senderRole: lastMessage.sender_role,
           } : null,
           unreadCount,
+          partnerClosed: participant.role === 'mentor' && Boolean(match.Mentee?.anonymised_at),
         };
       })
     );
