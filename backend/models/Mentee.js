@@ -18,8 +18,15 @@ const Mentee = sequelize.define('Mentee', {
   password_hash: { type: DataTypes.STRING, allowNull: true }, // Must be true initially
   verification_token: { type: DataTypes.STRING, allowNull: true },
   verification_token_expires: { type: DataTypes.DATE, allowNull: true },
+  // Cohorts and privacy (added by scripts/migrateCohorts.js on existing databases)
+  cohort_id: { type: DataTypes.INTEGER, allowNull: true },
+  anonymised_at: { type: DataTypes.DATE, allowNull: true },
+  email_hash: { type: DataTypes.STRING(64), allowNull: true },
+  priority: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  previous_application_id: { type: DataTypes.INTEGER, allowNull: true },
 }, {
   tableName: 'mentees',
+  indexes: [{ fields: ['email_hash'] }],
   timestamps: true,
   underscored: true,
 });
@@ -27,6 +34,7 @@ const Mentee = sequelize.define('Mentee', {
 Mentee.associate = (models) => {
   Mentee.hasMany(models.Match, { foreignKey: 'mentee_id', as: 'Matches' });
   Mentee.hasMany(models.ProgressEntry, { foreignKey: 'mentee_id', as: 'ProgressEntries' });
+  Mentee.belongsTo(models.Cohort, { foreignKey: 'cohort_id', as: 'Cohort', constraints: false });
 };
 
 module.exports = Mentee;

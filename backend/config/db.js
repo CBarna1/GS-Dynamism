@@ -31,7 +31,10 @@ async function initializeDatabase() {
 }
 
 // Create Sequelize instance
-const sequelize = new Sequelize(DB_NAME, DB_USER, DB_PASSWORD, {
+// Tests run against an in-memory SQLite database (DB_DIALECT=sqlite); production uses MySQL.
+const sequelize = process.env.DB_DIALECT === 'sqlite'
+  ? new Sequelize({ dialect: 'sqlite', storage: ':memory:', logging: false })
+  : new Sequelize(DB_NAME, DB_USER, DB_PASSWORD, {
   host: DB_HOST,
   dialect: 'mysql',
   logging: false, // Set to console.log to see SQL queries
@@ -41,6 +44,6 @@ const sequelize = new Sequelize(DB_NAME, DB_USER, DB_PASSWORD, {
     acquire: 30000,
     idle: 10000,
   },
-});
+  });
 
 module.exports = { sequelize, initializeDatabase };

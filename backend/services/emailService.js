@@ -17,15 +17,17 @@ const transporter = nodemailer.createTransport({
   }
 });
 
-// Verify transporter at startup
-transporter.verify((err, success) => {
-  if (err) {
-    console.warn('⚠️  Email transporter not ready:', err.message);
-    console.warn('   Emails will not send until EMAIL_HOST, EMAIL_USER and EMAIL_PASSWORD are configured in .env');
-  } else {
-    console.log('✅ Email transporter is ready');
-  }
-});
+// Verify transporter at startup (not in tests: no network calls there)
+if (process.env.NODE_ENV !== 'test') {
+  transporter.verify((err) => {
+    if (err) {
+      console.warn('⚠️  Email transporter not ready:', err.message);
+      console.warn('   Emails will not send until EMAIL_HOST, EMAIL_USER and EMAIL_PASSWORD are configured in .env');
+    } else {
+      console.log('✅ Email transporter is ready');
+    }
+  });
+}
 
 // Generate activation token
 const generateVerificationToken = () => {

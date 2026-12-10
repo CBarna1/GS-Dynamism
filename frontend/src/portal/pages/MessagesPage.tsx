@@ -32,6 +32,7 @@ interface Conversation {
     senderRole: string;
   } | null;
   unreadCount: number;
+  partnerClosed?: boolean;
 }
 
 interface User {
@@ -172,7 +173,12 @@ export default function MessagesPage() {
     }
   };
 
-  const canSend = conversations.find(c => c.matchId === selectedMatchId)?.matchStatus === 'active';
+  const selectedConversation = conversations.find(c => c.matchId === selectedMatchId);
+  const partnerClosed = Boolean(selectedConversation?.partnerClosed);
+  const canSend = selectedConversation?.matchStatus === 'active' && !partnerClosed;
+  const readOnlyNote = partnerClosed
+    ? "This mentee's account has been closed. You can still read your messages."
+    : 'This pairing has ended; history is read-only';
 
   if (loading) {
     return (
@@ -304,7 +310,7 @@ export default function MessagesPage() {
                 <textarea
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
-                  placeholder={canSend ? 'Type a message...' : 'This pairing has ended; history is read-only'}
+                  placeholder={canSend ? 'Type a message...' : readOnlyNote}
                   disabled={!canSend}
                   autoFocus
                   rows={2}
@@ -391,7 +397,7 @@ export default function MessagesPage() {
                   <textarea
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder={canSend ? 'Type a message...' : 'This pairing has ended; history is read-only'}
+                    placeholder={canSend ? 'Type a message...' : readOnlyNote}
                     disabled={!canSend}
                     rows={2}
                     className={`flex-1 px-4 py-3 border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-200 text-base resize-none ${

@@ -1,0 +1,70 @@
+/**
+ * End of cohort: block and anonymise every mentee in it, keeping matches,
+ * messages and progress entries. Permanent; the admin's CSV export is the backup.
+ */
+const { Op } = require('sequelize');
+const { cohortStatus } = require('./cohortStatus');
+const { CohortError, findCohort } = require('./cohortService');
+
+async function cohortSummary(models, cohortId, now = new Date()) {
+  const { Mentee, Match, ProgressEntry, Message } = models;
+  const cohort = await findCohort(models, cohortId);
+  const ids = (await Mentee.findAll({ where: { cohort_id: cohort.id }, attributes: ['id'], raw: true })).map((r) => r.id);
+  const matchIds = (await Match.findAll({ where: { mentee_id: { [Op.in]: ids } }, attributes: ['id'], raw: true })).map((r) => r.id);
+  return {
+    number: cohort.number,
+    status: cohortStatus(cohort, now),
+    mentees: ids.length,
+    matches: matchIds.length,
+    progress_entries: await ProgressEntry.count({ where: { mentee_id: { [Op.in]: ids } } }),
+    messages: await Message.count({ where: { match_id: { [Op.in]: matchIds } } }),
+  };
+}
+
+async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new Date()) {
+  const { Cohort, Mentee, Match, sequelize } = models;
+  const cohort = await findCohort(models, cohortId);
+  if (String(confirmNumber ?? '').trim() !== String(cohort.number)) {
+    throw new CohortError(400, 'Type the cohort number to confirm');
+  }
+  if (cohortStatus(cohort, now) !== 'running') {
+    throw new CohortError(409, 'Only a running cohort can be ended');
+  }
+
+  return sequelize.transaction(async (transaction) => {
+    // Claim the cohort atomically: of two simultaneous requests only one updates the row
+    const [claimed] = await Cohort.update(
+      { ended_at: now, ended_by: adminId },
+      { where: { id: cohort.id, ended_at: null }, transaction },
+    );
+    if (claimed !== 1) throw new CohortError(409, 'Only a running cohort can be ended');
+
+    const mentees = await Mentee.findAll({ where: { cohort_id: cohort.id, anonymised_at: null }, transaction });
+    for (const mentee of mentees) {
+      await mentee.update({
+        first_name: 'Former',
+        last_name: `mentee (Cohort ${cohort.number})`,
+        email: `former-mentee-${mentee.id}@anonymised.invalid`,
+        phone: null,
+        background: null,
+        goals: null,
+        preferences: null,
+        password_hash: null,
+        verification_token: null,
+        verification_token_expires: null,
+        email_verified: false,
+        anonymised_at: now,
+      }, { transaction });
+    }
+    // Finish the cohort's pairings so its mentors can be matched with the next cohort (records kept)
+    if (mentees.length) {
+      await Match.update(
+        { status: 'completed' },
+        { where: { mentee_id: { [Op.in]: mentees.map((x) => x.id) }, status: 'active' }, transaction },
+      );
+    }
+    return { anonymised: mentees.length };
+  });
+}
+
+module.exports = { endCohort, cohortSummary };

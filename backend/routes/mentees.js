@@ -14,6 +14,7 @@ router.post('/verify/:token', menteeController.activateAccount);
 // ==================== PROTECTED ADMIN ROUTES ====================
 
 router.get('/', authMiddleware, adminOnly, menteeController.getAllMentees);
+router.put('/cohort', authMiddleware, adminOnly, menteeController.assignCohort);
 router.get('/:id', authMiddleware, adminOnly, menteeController.getMenteeById);
 router.put('/:id', authMiddleware, adminOnly, menteeController.updateMentee);
 router.delete('/:id', authMiddleware, adminOnly, menteeController.deleteMentee);

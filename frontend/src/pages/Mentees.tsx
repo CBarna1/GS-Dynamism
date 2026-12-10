@@ -5,6 +5,8 @@ import api from '../services/api';
 import Sidebar from '../components/Sidebar';
 import { AuthContext } from '../context/AuthContext';
 import { SEOHelmet } from '../hooks/useSEO';
+import { filterMentees, parseCohortParam, type CohortRow } from '../utils/cohorts';
+import { errorMessage } from '../components/cohorts/ui';
 
 interface Mentee {
   id: number;
@@ -19,7 +21,28 @@ interface Mentee {
   enrollment_date: string | null;
   notes?: string;
   mentor_id?: number | null;
+  cohort_id: number | null;
+  cohort_number: number | null;
+  priority: boolean;
+  previous_cohort_number: number | null;
+  anonymised_at: string | null;
 }
+
+const displayName = (m: Mentee) =>
+  m.anonymised_at ? `Former mentee #${m.id}` : `${m.first_name} ${m.last_name}`;
+
+const PriorityBadge = ({ mentee }: { mentee: Mentee }) =>
+  mentee.priority ? (
+    <span
+      className="ml-2 inline-block px-2 py-0.5 text-xs font-semibold rounded-full whitespace-nowrap"
+      style={{ background: 'rgba(255,145,72,0.15)', color: '#E8722E' }}
+      title={mentee.previous_cohort_number
+        ? `Previously not accepted in Cohort ${mentee.previous_cohort_number}`
+        : 'Previously not accepted'}
+    >
+      Priority · re-applicant
+    </span>
+  ) : null;
 
 interface MentorOption {
   id: number;
@@ -40,7 +63,11 @@ const Mentees = () => {
     application_status: '',
     notes: '',
     mentor_id: '',
+    cohort_id: '',
   });
+  const [cohorts, setCohorts] = useState<CohortRow[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkCohortId, setBulkCohortId] = useState('');
   const [submitLoading, setSubmitLoading] = useState(false);
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -65,12 +92,15 @@ const Mentees = () => {
     setLoading(true);
     try {
       const config = { headers: { Authorization: `Bearer ${token}` } };
-      const [menteesRes, mentorsRes] = await Promise.all([
+      const [menteesRes, mentorsRes, cohortsRes] = await Promise.all([
         api.get('/mentees', config),
         api.get('/mentors', config),
+        api.get('/cohorts', config),
       ]);
       setMentees(menteesRes.data.data || []);
       setMentors(mentorsRes.data.data || []);
+      setCohorts(cohortsRes.data.data?.cohorts || []);
+      setSelectedIds(new Set());
       setError('');
     } catch (err: any) {
       if (err.response?.status === 401) {
@@ -83,17 +113,46 @@ const Mentees = () => {
     }
   };
 
-  const filteredMentees =
-    activeFilter === 'all'
-      ? mentees
-      : mentees.filter(m => m.application_status === activeFilter);
+  const cohortFilter = parseCohortParam(searchParams.get('cohort'));
+  const priorityOnly = searchParams.get('priority') === '1';
+  const filteredMentees = filterMentees(mentees, { cohort: cohortFilter, priorityOnly, status: activeFilter });
+  const openCohorts = cohorts.filter(c => c.status !== 'ended');
+
+  /** Changes one URL filter and keeps the others. */
+  const setParam = (key: string, value: string | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === null) next.delete(key); else next.set(key, value);
+    setSearchParams(next);
+  };
 
   const handleFilterChange = (filter: string) => {
     setActiveFilter(filter);
-    if (filter === 'all') {
-      setSearchParams({});
-    } else {
-      setSearchParams({ status: filter });
+    setParam('status', filter === 'all' ? null : filter);
+  };
+
+  const selectable = filteredMentees.filter(m => !m.anonymised_at);
+  const allSelected = selectable.length > 0 && selectable.every(m => selectedIds.has(m.id));
+  const toggleSelected = (id: number) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+  const toggleAll = () => setSelectedIds(allSelected ? new Set() : new Set(selectable.map(m => m.id)));
+
+  const handleBulkAssign = async () => {
+    if (!bulkCohortId || selectedIds.size === 0) return;
+    setError('');
+    try {
+      const res = await api.put('/mentees/cohort', { mentee_ids: [...selectedIds], cohort_id: Number(bulkCohortId) });
+      const number = cohorts.find(c => c.id === Number(bulkCohortId))?.number;
+      setSuccess(`${res.data.data.updated} mentees assigned to Cohort ${number}.`);
+      setBulkCohortId('');
+      fetchData();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      setError('Failed to assign: ' + errorMessage(err, 'please try again.'));
     }
   };
 
@@ -103,6 +162,7 @@ const Mentees = () => {
       application_status: mentee.application_status,
       notes: mentee.notes || '',
       mentor_id: mentee.mentor_id?.toString() || '',
+      cohort_id: mentee.cohort_id?.toString() || '',
     });
     setIsModalOpen(true);
   };
@@ -120,7 +180,12 @@ const Mentees = () => {
     setSubmitLoading(true);
     setError('');
     try {
-      await api.put(`/mentees/${selectedMentee.id}`, formData, {
+      const { cohort_id, ...rest } = formData;
+      // Only send a cohort change (assigning goes through the cohort rules on the server)
+      const body = cohort_id && Number(cohort_id) !== selectedMentee.cohort_id
+        ? { ...rest, cohort_id: Number(cohort_id) }
+        : rest;
+      await api.put(`/mentees/${selectedMentee.id}`, body, {
         headers: { Authorization: `Bearer ${token}` },
       });
       setSuccess('Mentee updated successfully!');
@@ -300,6 +365,53 @@ const Mentees = () => {
                   </button>
                 ))}
               </div>
+              <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <label className="text-sm text-gray-600" htmlFor="cohort-filter">Cohort</label>
+                <select
+                  id="cohort-filter"
+                  className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
+                  value={String(cohortFilter)}
+                  onChange={e => setParam('cohort', e.target.value === 'all' ? null : e.target.value)}
+                >
+                  <option value="all">All cohorts</option>
+                  <option value="none">Not assigned</option>
+                  {cohorts.map(c => (
+                    <option key={c.id} value={c.number}>Cohort {c.number}</option>
+                  ))}
+                </select>
+                <label className="flex items-center gap-2 text-sm text-gray-600">
+                  <input
+                    type="checkbox"
+                    checked={priorityOnly}
+                    onChange={e => setParam('priority', e.target.checked ? '1' : null)}
+                  />
+                  Priority re-applicants only
+                </label>
+                {selectedIds.size > 0 && (
+                  <div className="flex items-center gap-2 ml-auto">
+                    <span className="text-sm text-gray-600">{selectedIds.size} selected</span>
+                    <select
+                      aria-label="Assign to cohort"
+                      className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
+                      value={bulkCohortId}
+                      onChange={e => setBulkCohortId(e.target.value)}
+                    >
+                      <option value="">Assign to cohort ▾</option>
+                      {openCohorts.map(c => (
+                        <option key={c.id} value={c.id}>Cohort {c.number}</option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={handleBulkAssign}
+                      disabled={!bulkCohortId}
+                      className="px-3 py-1.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                      style={{ background: 'linear-gradient(135deg, #FF9148, #E8722E)' }}
+                    >
+                      Assign
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Mentees List */}
@@ -339,21 +451,39 @@ const Mentees = () => {
                   <table className="w-full divide-y divide-gray-200" style={{ tableLayout: 'fixed' }}>
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/5">Name</th>
+                        <th className="px-4 py-3 w-10">
+                          <input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} />
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/4">Name</th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/5">Email</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-24">Cohort</th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">Status</th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/3">Goals</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/5">Goals</th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/5">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
                       {filteredMentees.map(mentee => (
-                        <tr key={mentee.id} className="hover:bg-gray-50">
-                          <td className="px-4 py-4 text-sm font-medium text-gray-900 truncate">
-                            {mentee.first_name} {mentee.last_name}
+                        <tr key={mentee.id} className={mentee.anonymised_at ? 'bg-gray-50 text-gray-400' : 'hover:bg-gray-50'}>
+                          <td className="px-4 py-4">
+                            {!mentee.anonymised_at && (
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${displayName(mentee)}`}
+                                checked={selectedIds.has(mentee.id)}
+                                onChange={() => toggleSelected(mentee.id)}
+                              />
+                            )}
+                          </td>
+                          <td className={`px-4 py-4 text-sm font-medium truncate ${mentee.anonymised_at ? 'text-gray-400' : 'text-gray-900'}`}>
+                            {displayName(mentee)}
+                            <PriorityBadge mentee={mentee} />
                           </td>
                           <td className="px-4 py-4 text-sm text-gray-500 truncate">
-                            {mentee.email}
+                            {mentee.anonymised_at ? '—' : mentee.email}
+                          </td>
+                          <td className="px-4 py-4 text-sm text-gray-500 whitespace-nowrap">
+                            {mentee.cohort_number ? `Cohort ${mentee.cohort_number}` : '—'}
                           </td>
                           <td className="px-4 py-4">
                             <span
@@ -364,9 +494,12 @@ const Mentees = () => {
                             </span>
                           </td>
                           <td className="px-4 py-4 text-sm text-gray-500 truncate">
-                            {mentee.goals?.substring(0, 60) || 'N/A'}
+                            {mentee.anonymised_at ? '—' : mentee.goals?.substring(0, 60) || 'N/A'}
                           </td>
                           <td className="px-4 py-4 text-sm font-medium">
+                            {mentee.anonymised_at ? (
+                              <span className="text-gray-400">Account closed</span>
+                            ) : (
                             <div className="flex items-center gap-3">
                               <button
                                 onClick={() => openModal(mentee)}
@@ -388,6 +521,7 @@ const Mentees = () => {
                                 Delete
                               </button>
                             </div>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -399,14 +533,25 @@ const Mentees = () => {
               {/* Mobile Cards */}
               <div className="md:hidden space-y-4">
                 {filteredMentees.map(mentee => (
-                  <div key={mentee.id} className="bg-white rounded-lg shadow-md p-4">
+                  <div key={mentee.id} className={`rounded-lg shadow-md p-4 ${mentee.anonymised_at ? 'bg-gray-50' : 'bg-white'}`}>
                     <div className="flex items-start justify-between mb-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-semibold text-gray-900 truncate">
-                          {mentee.first_name} {mentee.last_name}
+                        <h3 className={`font-semibold truncate ${mentee.anonymised_at ? 'text-gray-400' : 'text-gray-900'}`}>
+                          {!mentee.anonymised_at && (
+                            <input
+                              type="checkbox"
+                              className="mr-2"
+                              aria-label={`Select ${displayName(mentee)}`}
+                              checked={selectedIds.has(mentee.id)}
+                              onChange={() => toggleSelected(mentee.id)}
+                            />
+                          )}
+                          {displayName(mentee)}
                         </h3>
+                        <PriorityBadge mentee={mentee} />
                         <p className="text-sm text-gray-500 mt-1 truncate">
-                          {mentee.email}
+                          {mentee.anonymised_at ? 'Account closed' : mentee.email}
+                          {mentee.cohort_number ? ` · Cohort ${mentee.cohort_number}` : ''}
                         </p>
                       </div>
                       <span
@@ -419,9 +564,10 @@ const Mentees = () => {
                     <div className="mb-4">
                       <p className="text-xs text-gray-500">Goals</p>
                       <p className="text-sm text-gray-900 line-clamp-2">
-                        {mentee.goals || 'N/A'}
+                        {mentee.anonymised_at ? '—' : mentee.goals || 'N/A'}
                       </p>
                     </div>
+                    {!mentee.anonymised_at && (
                     <div className="flex gap-2">
                       <button
                         onClick={() => openModal(mentee)}
@@ -437,6 +583,7 @@ const Mentees = () => {
                         Delete
                       </button>
                     </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -542,6 +689,27 @@ const Mentees = () => {
                               <option value="rejected">Rejected</option>
                               <option value="active">Active</option>
                               <option value="completed">Completed</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              Cohort
+                            </label>
+                            <select
+                              name="cohort_id"
+                              value={formData.cohort_id}
+                              onChange={handleInputChange}
+                              onFocus={inputFocus}
+                              onBlur={inputBlur}
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg outline-none transition"
+                            >
+                              {!selectedMentee.cohort_id && <option value="">Not assigned</option>}
+                              {cohorts
+                                .filter(c => c.status !== 'ended' || c.id === selectedMentee.cohort_id)
+                                .map(c => (
+                                  <option key={c.id} value={c.id}>Cohort {c.number}</option>
+                                ))}
                             </select>
                           </div>
 

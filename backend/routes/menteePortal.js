@@ -1,4 +1,6 @@
 const express = require('express');
+const models = require('../models');
+const { isMenteeOpen, CLOSED_MESSAGE } = require('../lib/accountGuard');
 const jwt = require('jsonwebtoken');
 const Mentee = require('../models/Mentee');
 const Match = require('../models/Match');
@@ -25,11 +27,15 @@ const menteAuth = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Access denied' });
     }
 
+    if (!(await isMenteeOpen(models, decoded.id))) {
+      return res.status(401).json({ success: false, message: CLOSED_MESSAGE });
+    }
+
     req.menteeId = decoded.id;
-    next();
   } catch (error) {
     return res.status(401).json({ success: false, message: 'Invalid token' });
   }
+  next();
 };
 
 /**
