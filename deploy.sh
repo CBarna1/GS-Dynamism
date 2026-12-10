@@ -34,6 +34,7 @@ npm run build
 # 4. Run any pending database scripts (safe to re-run)
 echo "[4/5] Running database migrations..."
 cd "$APP_DIR/backend"
+node scripts/migrateCohorts.js   # cohorts + privacy columns (safe to re-run)
 # Uncomment any migration scripts you need to run:
 # node scripts/migrateVideoSupport.js
 # node scripts/seedMissingContentFields.js
