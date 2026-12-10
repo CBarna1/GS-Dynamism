@@ -14,10 +14,13 @@ import MessagesPage from './pages/MessagesPage';
 import EditMentorProfile from './pages/EditMentorProfile';
 import ChangeMentorPassword from './pages/ChangeMentorPassword';
 import SetPasswordPage from './pages/SetPasswordPage';
+import PortalHome from './pages/PortalHome';
 
 export default function PortalApp() {
   return (
     <Routes>
+      <Route path="/" element={<PortalHome />} />
+
       {/* Logins and account activation */}
       <Route path="/mentee/login" element={<GuestRoute portal="mentee"><MenteeLogin /></GuestRoute>} />
       <Route path="/mentor/login" element={<GuestRoute portal="mentor"><MentorLogin /></GuestRoute>} />
