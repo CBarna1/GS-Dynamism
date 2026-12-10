@@ -54,3 +54,17 @@ test('CSV download for one cohort and for all', async () => {
   assert.equal((await app.request('GET', '/api/cohorts/9999/export.csv', { token: adminToken() })).status, 404);
   assert.equal((await app.request('GET', '/api/cohorts/export.csv')).status, 401);
 });
+
+test('summary then end a cohort', async () => {
+  const c5 = await m.Cohort.create({ number: 5 });
+  await m.Mentee.create({ first_name: 'Five', last_name: 'X', email: 'five@x.com', cohort_id: c5.id });
+  const summary = await app.request('GET', `/api/cohorts/${c5.id}/summary`, { token: adminToken() });
+  assert.equal(summary.json.data.mentees, 1);
+  const wrong = await app.request('POST', `/api/cohorts/${c5.id}/end`, { token: adminToken(), body: { confirm_number: 6 } });
+  assert.equal(wrong.status, 400);
+  const ok = await app.request('POST', `/api/cohorts/${c5.id}/end`, { token: adminToken(), body: { confirm_number: 5 } });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json.data, { anonymised: 1 });
+  await c5.reload();
+  assert.equal(c5.ended_by, 1);
+});

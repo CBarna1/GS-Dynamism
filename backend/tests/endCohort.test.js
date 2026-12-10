@@ -1,0 +1,121 @@
+const { test, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { freshDb } = require('./helpers/testDb');
+const { endCohort, cohortSummary } = require('../lib/endCohort');
+const { CohortError } = require('../lib/cohortService');
+const { isMenteeOpen } = require('../lib/accountGuard');
+const { emailHash } = require('../lib/identity');
+
+const NOW = new Date('2027-06-30T10:00:00Z');
+let m;
+let c6;
+let c7;
+let jane;
+let sam;
+let earlier;
+let other;
+let match;
+let mentorUser;
+
+async function rejects(promise, status, message) {
+  await assert.rejects(promise, (err) => {
+    assert.ok(err instanceof CohortError, `expected CohortError, got ${err}`);
+    assert.equal(err.status, status);
+    assert.equal(err.message, message);
+    return true;
+  });
+}
+
+beforeEach(async () => {
+  m = await freshDb();
+  c6 = await m.Cohort.create({ number: 6 });
+  c7 = await m.Cohort.create({ number: 7, applications_open_at: new Date('2027-06-01'), applications_close_at: new Date('2027-07-31') });
+  jane = await m.Mentee.create({
+    first_name: 'Jane', last_name: 'Doe', email: 'jane@x.com', email_hash: emailHash('jane@x.com'), phone: '0977',
+    background: 'b', goals: 'g', preferences: 'p', password_hash: 'hash', verification_token: 't',
+    verification_token_expires: NOW, email_verified: true, application_status: 'active', cohort_id: c6.id,
+  });
+  sam = await m.Mentee.create({ first_name: 'Sam', last_name: 'Lee', email: 'sam@x.com', application_status: 'rejected', cohort_id: c6.id, priority: true, previous_application_id: 1 });
+  earlier = await m.Mentee.create({ first_name: 'Former', last_name: 'mentee (Cohort 6)', email: 'reapplied-9@anonymised.invalid', cohort_id: c6.id, anonymised_at: new Date('2027-01-01') });
+  other = await m.Mentee.create({ first_name: 'Olive', last_name: 'Seven', email: 'olive@x.com', cohort_id: c7.id });
+  mentorUser = await m.User.create({ first_name: 'Tom', last_name: 'Mentor', email: 'tom@x.com', password_hash: 'x', role: 'mentor' });
+  const mentor = await m.Mentor.create({ user_id: mentorUser.id });
+  match = await m.Match.create({ mentor_id: mentor.id, mentee_id: jane.id, match_date: NOW, status: 'active' });
+  await m.Message.create({ sender_id: jane.id, sender_role: 'mentee', recipient_id: mentor.id, match_id: match.id, content: 'My story' });
+  await m.ProgressEntry.create({ mentee_id: jane.id, mentor_id: mentor.id, entry_date: NOW, description: 'Session 1' });
+});
+
+test('wrong confirmation number changes nothing', async () => {
+  await rejects(endCohort(m, { cohortId: c6.id, confirmNumber: '7', adminId: 1 }, NOW), 400, 'Type the cohort number to confirm');
+  await jane.reload();
+  assert.equal(jane.first_name, 'Jane');
+});
+
+test('only a running cohort can be ended', async () => {
+  await rejects(endCohort(m, { cohortId: c7.id, confirmNumber: 7, adminId: 1 }, NOW), 409, 'Only a running cohort can be ended');
+});
+
+test('anonymises the cohort and keeps what was shared', async () => {
+  const result = await endCohort(m, { cohortId: c6.id, confirmNumber: ' 6 ', adminId: 42 }, NOW);
+  assert.deepEqual(result, { anonymised: 2 });
+
+  await jane.reload();
+  assert.equal(jane.first_name, 'Former');
+  assert.equal(jane.last_name, 'mentee (Cohort 6)');
+  assert.equal(jane.email, `former-mentee-${jane.id}@anonymised.invalid`);
+  for (const f of ['phone', 'background', 'goals', 'preferences', 'password_hash', 'verification_token', 'verification_token_expires']) {
+    assert.equal(jane[f], null, `${f} should be erased`);
+  }
+  assert.equal(jane.email_verified, false);
+  assert.equal(new Date(jane.anonymised_at).getTime(), NOW.getTime());
+  assert.equal(jane.email_hash, emailHash('jane@x.com'));
+  assert.equal(jane.application_status, 'active');
+  assert.equal(jane.cohort_id, c6.id);
+
+  await sam.reload();
+  assert.equal(sam.priority, true);
+  assert.equal(sam.previous_application_id, 1);
+  assert.equal(sam.application_status, 'rejected');
+
+  const msg = await m.Message.findOne({ where: { match_id: match.id } });
+  assert.equal(msg.content, 'My story');
+  assert.equal(await m.ProgressEntry.count({ where: { mentee_id: jane.id } }), 1);
+  assert.equal(await m.Match.count({ where: { mentee_id: jane.id } }), 1);
+
+  await c6.reload();
+  assert.equal(new Date(c6.ended_at).getTime(), NOW.getTime());
+  assert.equal(c6.ended_by, 42);
+
+  await other.reload();
+  assert.equal(other.first_name, 'Olive');
+  assert.equal((await m.User.findByPk(mentorUser.id)).first_name, 'Tom');
+  assert.equal(await isMenteeOpen(m, jane.id), false);
+});
+
+test('a second request is refused and changes nothing', async () => {
+  await endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 1 }, NOW);
+  await rejects(endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 2 }, NOW), 409, 'Only a running cohort can be ended');
+  await c6.reload();
+  assert.equal(c6.ended_by, 1);
+});
+
+test('a request that read the cohort before another ended it is still refused', async () => {
+  // Simulates two clicks racing: the second request saw the cohort as running
+  const stale = await m.Cohort.findByPk(c6.id);
+  await endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 1 }, NOW);
+  const originalFind = m.Cohort.findByPk;
+  m.Cohort.findByPk = async () => stale;
+  try {
+    await rejects(endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 2 }, NOW), 409, 'Only a running cohort can be ended');
+  } finally {
+    m.Cohort.findByPk = originalFind;
+  }
+  await c6.reload();
+  assert.equal(c6.ended_by, 1);
+});
+
+test('summary counts', async () => {
+  assert.deepEqual(await cohortSummary(m, c6.id, NOW), {
+    number: 6, status: 'running', mentees: 3, matches: 1, progress_entries: 1, messages: 1,
+  });
+});
