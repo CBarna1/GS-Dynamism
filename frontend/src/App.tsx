@@ -24,6 +24,7 @@ import Contact from './pages/Contact';
 import Graduation from './pages/Graduation';
 import Matches from './pages/Matches';
 import Mentees from './pages/Mentees';
+import Cohorts from './pages/Cohorts';
 import Mentors from './pages/Mentors';
 import Progress from './pages/Progress';
 import ContentManagement from './pages/ContentManagement';
@@ -111,6 +112,7 @@ function SiteRoutes({ pathname }: { pathname: string }) {
   const isAdminRoute = pathname.startsWith('/dashboard') ||
                        pathname.startsWith('/admin/change-password') ||
                        pathname.startsWith('/mentees') ||
+                       pathname.startsWith('/cohorts') ||
                        pathname.startsWith('/mentors') ||
                        pathname.startsWith('/matches') ||
                        pathname.startsWith('/progress') ||
@@ -151,6 +153,11 @@ function SiteRoutes({ pathname }: { pathname: string }) {
         <Route path="/dashboard" element={
           <ProtectedRoute requiredRole="admin">
             <AdminLayout><Dashboard /></AdminLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/cohorts" element={
+          <ProtectedRoute requiredRole="admin">
+            <AdminLayout><Cohorts /></AdminLayout>
           </ProtectedRoute>
         } />
         <Route path="/mentees" element={
