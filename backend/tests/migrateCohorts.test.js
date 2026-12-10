@@ -53,5 +53,9 @@ test('migration adds columns, cohort 6, hashes and is idempotent', async () => {
   assert.equal(rows[0].cohort_id, null);
 
   assert.ok(logs.some((l) => l.includes('apply_open_date')), 'warns about a future apply_open_date');
+  const closed = await Content.findAll({ where: { key: 'apply_closed_message' } });
+  assert.equal(closed.length, 1, 'apply_closed_message created once');
+  assert.equal(closed[0].page, 'apply');
+  assert.equal(closed[0].value, 'Applications are currently closed. Follow us for the next intake.');
   assert.ok(!logs.some((l) => /error/i.test(l)));
 });

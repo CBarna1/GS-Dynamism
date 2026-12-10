@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Footer from '../components/Footer';
 import ApplicationCountdown from '../components/ApplicationCountdown';
 import MathCaptcha, { type MathCaptchaHandle } from '../components/MathCaptcha';
@@ -20,7 +20,8 @@ const ApplyPage = () => {
   const [error, setError] = useState('');
 
   const [checkingWindow, setCheckingWindow] = useState(true);
-  const [openDate, setOpenDate] = useState<Date | null>(null);
+  // Which cohort is taking applications (from the admin Cohorts page)
+  const [intake, setIntake] = useState<{ state: 'scheduled' | 'open' | 'closed'; number?: number; opens_at?: string } | null>(null);
   const [content, setContent] = useState<Record<string, string>>({});
 
   const [captchaAnswer, setCaptchaAnswer] = useState('');
@@ -28,21 +29,18 @@ const ApplyPage = () => {
   const captchaRef = useRef<MathCaptchaHandle>(null);
 
   useEffect(() => {
-    api.get('/content')
-      .then(res => {
-        const data = res.data?.data || {};
-        setContent(data);
-        const value = data.apply_open_date;
-        if (value) {
-          const date = new Date(value);
-          if (!isNaN(date.getTime()) && date.getTime() > Date.now()) {
-            setOpenDate(date);
-          }
-        }
-      })
-      .catch(err => console.error('Failed to load content:', err))
-      .finally(() => setCheckingWindow(false));
+    const loadContent = api.get('/content')
+      .then(res => setContent(res.data?.data || {}))
+      .catch(err => console.error('Failed to load content:', err));
+    // If the intake can't be loaded, show the form: the server still refuses closed applications
+    const loadIntake = api.get('/cohorts/intake')
+      .then(res => setIntake(res.data?.data || null))
+      .catch(err => console.error('Failed to load intake:', err));
+    Promise.all([loadContent, loadIntake]).finally(() => setCheckingWindow(false));
   }, []);
+
+  // useCallback: the countdown's effect depends on this function
+  const openNow = useCallback(() => setIntake(prev => (prev ? { ...prev, state: 'open' } : prev)), []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -157,8 +155,18 @@ const ApplyPage = () => {
           backgroundPosition: 'center'
         }}
       >
-        {openDate ? (
-          <ApplicationCountdown targetDate={openDate} onComplete={() => setOpenDate(null)} />
+        {intake?.state === 'scheduled' && intake.opens_at ? (
+          <div>
+            <h1 className="text-center text-4xl font-bold text-white mb-6 drop-shadow">Cohort {intake.number}</h1>
+            <ApplicationCountdown targetDate={new Date(intake.opens_at)} onComplete={openNow} />
+          </div>
+        ) : intake?.state === 'closed' ? (
+          <div className="max-w-xl mx-auto bg-white shadow-2xl rounded-2xl p-10 text-center relative z-10">
+            <h1 className="text-3xl font-bold text-gray-800 mb-4">Mentee Application</h1>
+            <p className="text-gray-600 whitespace-pre-line">
+              {content.apply_closed_message || 'Applications are currently closed. Follow us for the next intake.'}
+            </p>
+          </div>
         ) : (
         <div className="max-w-2xl mx-auto bg-white shadow-2xl rounded-2xl overflow-hidden relative z-10">
 
@@ -168,7 +176,9 @@ const ApplyPage = () => {
             style={{ background: 'linear-gradient(135deg, #FF9148 0%, #E8722E 100%)' }}
           >
             <h1 className="text-4xl font-bold mb-2">Mentee Application</h1>
-            <p className="opacity-90">Join our mentorship program</p>
+            <p className="opacity-90">
+              {intake?.number ? `Applying for Cohort ${intake.number}` : 'Join our mentorship program'}
+            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="p-8 space-y-6">

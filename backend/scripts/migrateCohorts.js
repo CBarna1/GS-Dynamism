@@ -46,6 +46,20 @@ async function migrateCohorts({ sequelize, models, currentCohortNumber = 6, log 
   if (openDate && openDate.value && new Date(openDate.value) > new Date()) {
     log(`WARNING: apply_open_date is set to ${openDate.value}. It is no longer used: open applications for the next cohort on the Cohorts page instead.`);
   }
+
+  // Editable text shown on the Apply page when no cohort is taking applications
+  const [, closedCreated] = await models.Content.findOrCreate({
+    where: { key: 'apply_closed_message' },
+    defaults: {
+      title: 'Applications Closed Message',
+      content_type: 'textarea',
+      value: 'Applications are currently closed. Follow us for the next intake.',
+      section: 'apply',
+      page: 'apply',
+      description: 'Shown on the Apply page when no cohort is taking applications.',
+    },
+  });
+  if (closedCreated) log('Created apply_closed_message content field');
 }
 
 module.exports = { migrateCohorts };

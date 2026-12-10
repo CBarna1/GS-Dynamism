@@ -183,7 +183,10 @@ function ContentManagement() {
     });
   };
 
-  const filteredContents = contents.filter((item) => item.page === selectedPage);
+  // Replaced by the Cohorts page (applications open per cohort), so not editable here
+  const RETIRED_KEYS = ['apply_open_date'];
+
+  const filteredContents = contents.filter((item) => item.page === selectedPage && !RETIRED_KEYS.includes(item.key));
 
   if (loading) return <div className="flex justify-center items-center h-screen text-xl">Loading...</div>;
 
