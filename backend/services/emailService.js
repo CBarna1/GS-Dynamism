@@ -1,6 +1,7 @@
 // backend/services/emailService.js
 const nodemailer = require('nodemailer');
 const crypto = require('crypto');
+const { getPortalUrl } = require('../config/hosts');
 
 // Create email transporter
 const transporter = nodemailer.createTransport({
@@ -37,7 +38,7 @@ const sendWelcomeEmail = async (menteeEmail, menteeName, activationToken) => {
     return { success: false, error: 'No email address provided' };
   }
 
-  const activationLink = `${process.env.FRONTEND_URL}/mentee/set-password/${activationToken}`;
+  const activationLink = `${getPortalUrl()}/mentee/set-password/${activationToken}`;
 
   const mailOptions = {
     from: process.env.EMAIL_USER,
@@ -228,7 +229,7 @@ const matchEmailHtml = ({ recipientName, partnerName, partnerRole, partnerEmail,
 // Notify both mentor and mentee that they have been paired.
 // Never throws; returns the result for each side.
 const sendMatchNotificationEmails = async ({ mentor, mentee }) => {
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+  const portalUrl = getPortalUrl();
   const mentorName = `${mentor.first_name} ${mentor.last_name}`;
   const menteeName = `${mentee.first_name} ${mentee.last_name}`;
 
@@ -241,7 +242,7 @@ const sendMatchNotificationEmails = async ({ mentor, mentee }) => {
       partnerRole: 'mentee',
       partnerEmail: mentee.email,
       details: mentee.goals ? `<p><strong>Goals:</strong> ${escapeHtml(mentee.goals)}</p>` : '',
-      portalLink: `${frontendUrl}/mentor/login`,
+      portalLink: `${portalUrl}/mentor/login`,
     })
   );
 
@@ -254,7 +255,7 @@ const sendMatchNotificationEmails = async ({ mentor, mentee }) => {
       partnerRole: 'mentor',
       partnerEmail: mentor.email,
       details: mentor.expertise_areas ? `<p><strong>Expertise:</strong> ${escapeHtml(mentor.expertise_areas)}</p>` : '',
-      portalLink: `${frontendUrl}/mentee/login`,
+      portalLink: `${portalUrl}/mentee/login`,
     })
   );
 

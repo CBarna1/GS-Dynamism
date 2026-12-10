@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 const { User, Mentee } = require('../models');
 const { sendPasswordResetEmail } = require('../services/emailService');
 const { authMiddleware } = require('../middleware/auth');
+const { accountBaseUrl } = require('../config/hosts');
 
 const router = express.Router();
 
@@ -212,7 +213,6 @@ router.post('/forgot-password', async (req, res) => {
   }
 
   try {
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const targets = [];
 
     if (accountType !== 'mentee') {
@@ -228,7 +228,7 @@ router.post('/forgot-password', async (req, res) => {
     }
 
     for (const target of targets) {
-      const link = `${frontendUrl}/reset-password/${createResetToken(target.account, target.kind)}`;
+      const link = `${accountBaseUrl(target.kind, target.account.role)}/reset-password/${createResetToken(target.account, target.kind)}`;
       const result = await sendPasswordResetEmail(target.account.email, target.name, link);
       if (!result.success) console.error('Password reset email failed:', result.error);
     }
@@ -270,7 +270,8 @@ router.post('/reset-password', async (req, res) => {
     await account.update({ password_hash: await bcrypt.hash(String(password), 10) });
 
     const loginPath = kind === 'mentee' ? LOGIN_PATHS.mentee : (LOGIN_PATHS[account.role] || LOGIN_PATHS.admin);
-    res.json({ success: true, message: 'Your password has been reset. You can now sign in.', loginPath });
+    const loginUrl = accountBaseUrl(kind, account.role) + loginPath;
+    res.json({ success: true, message: 'Your password has been reset. You can now sign in.', loginPath, loginUrl });
   } catch (error) {
     console.error('Reset password error:', error);
     res.status(500).json({ success: false, message: 'Failed to reset password' });
