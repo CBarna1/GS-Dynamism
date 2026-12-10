@@ -19,6 +19,9 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Send portal pages to learn.* and site pages to www (no-op unless PORTAL_URL is set)
+app.use(require('./middleware/hostRedirect'));
+
 // Block SEO routes from being handled by static middleware
 app.use((req, res, next) => {
   if (req.path === '/sitemap.xml' || req.path === '/robots.txt' || req.path === '/.well-known/security.txt') {
