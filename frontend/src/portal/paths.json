@@ -1,0 +1,21 @@
+{
+  "portal": [
+    "/mentee",
+    "/mentor/login",
+    "/mentor/portal",
+    "/mentor/messages",
+    "/mentor/edit-profile",
+    "/mentor/change-password",
+    "/activate"
+  ],
+  "shared": [
+    "/forgot-password",
+    "/reset-password",
+    "/verify-email",
+    "/resend-verification",
+    "/api",
+    "/uploads",
+    "/assets",
+    "/.well-known"
+  ]
+}
