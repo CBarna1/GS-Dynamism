@@ -3,6 +3,7 @@ import { useState, useContext, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import api from '../../services/api';
+import { siteUrl } from '../hosts';
 
 function MenteeLogin() {
   const [email, setEmail] = useState('');
@@ -60,9 +61,9 @@ function MenteeLogin() {
 
         {/* Header */}
         <div className="text-center mb-8">
-          <Link to="/" className="inline-block hover:opacity-80 transition-opacity">
+          <a href={siteUrl('/home')} className="inline-block hover:opacity-80 transition-opacity">
             <img src="/img/HORIZONTAL.png" alt="Guiding Stars" className="h-24 mx-auto mb-4" />
-          </Link>
+          </a>
           <h1 className="text-4xl font-bold text-white mb-2">Guiding Stars</h1>
           <p className="text-white/80">Mentee Portal</p>
         </div>
@@ -158,12 +159,12 @@ function MenteeLogin() {
                 Contact your administrator
               </a>
             </p>
-            <Link
-              to="/login"
+            <a
+              href={siteUrl('/login')}
               className="block text-sm text-gray-400 hover:text-gray-600 transition"
             >
               Are you an administrator? Click here
-            </Link>
+            </a>
           </div>
           </div>
 

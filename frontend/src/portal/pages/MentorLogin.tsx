@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import api from '../../services/api';
+import { siteUrl } from '../hosts';
 
 function MentorLogin() {
   const [email, setEmail] = useState('');
@@ -57,9 +58,9 @@ function MentorLogin() {
       <div className="max-w-md w-full">
         {/* Logo/Header */}
         <div className="text-center mb-8">
-          <Link to="/" className="inline-block hover:opacity-80 transition-opacity">
+          <a href={siteUrl('/home')} className="inline-block hover:opacity-80 transition-opacity">
             <img src="/img/HORIZONTAL.png" alt="Guiding Stars" className="h-24 mx-auto mb-4" />
-          </Link>
+          </a>
           <h1 className="text-4xl font-bold text-white mb-2">Guiding Stars</h1>
           <p className="text-white/80">Mentor Portal</p>
         </div>
@@ -123,14 +124,14 @@ function MentorLogin() {
           <div className="mt-6 pt-6 border-t border-gray-200 text-center">
             <p className="text-gray-600 text-sm">
               Not a mentor yet?{' '}
-              <Link to="/mentor-apply" className="text-orange-500 hover:text-orange-600 font-medium">
+              <a href={siteUrl('/mentor-apply')} className="text-orange-500 hover:text-orange-600 font-medium">
                 Apply now
-              </Link>
+              </a>
             </p>
             <p className="text-gray-600 text-sm mt-4">
-              <Link to="/" className="text-gray-500 hover:text-gray-700">
+              <a href={siteUrl('/home')} className="text-gray-500 hover:text-gray-700">
                 Back to home
-              </Link>
+              </a>
             </p>
           </div>
         </div>

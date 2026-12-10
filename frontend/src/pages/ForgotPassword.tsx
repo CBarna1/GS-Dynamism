@@ -1,7 +1,8 @@
 // src/pages/ForgotPassword.tsx
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import { portalUrl, siteUrl } from '../portal/hosts';
 
 type AccountType = 'admin' | 'mentor' | 'mentee';
 
@@ -90,9 +91,13 @@ function ForgotPassword() {
 
           <p className="text-center text-sm text-gray-600">
             Remembered it?{' '}
-            <Link to={accountType ? LOGIN_PATHS[accountType] : '/mentee/login'} className="font-semibold" style={{ color: '#FF9148' }}>
+            <a
+              href={accountType === 'admin' ? siteUrl(LOGIN_PATHS.admin) : portalUrl(accountType ? LOGIN_PATHS[accountType] : '/mentee/login')}
+              className="font-semibold"
+              style={{ color: '#FF9148' }}
+            >
               Back to sign in
-            </Link>
+            </a>
           </p>
         </form>
       </div>
