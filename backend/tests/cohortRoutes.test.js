@@ -41,3 +41,16 @@ test('open applications then see it in the list and intake', async () => {
   assert.equal(intake.json.data.state, 'open');
   assert.equal(intake.json.data.number, 7);
 });
+
+test('CSV download for one cohort and for all', async () => {
+  const c6 = await m.Cohort.findOne({ where: { number: 6 } });
+  const one = await app.request('GET', `/api/cohorts/${c6.id}/export.csv`, { token: adminToken() });
+  assert.equal(one.status, 200);
+  assert.match(one.headers.get('content-type'), /text\/csv/);
+  assert.match(one.headers.get('content-disposition'), /guiding-stars-cohort-6-\d{4}-\d{2}-\d{2}\.csv/);
+  assert.ok(one.text.includes('Cohort,Mentee ID'));
+  const all = await app.request('GET', '/api/cohorts/export.csv', { token: adminToken() });
+  assert.match(all.headers.get('content-disposition'), /all-cohorts/);
+  assert.equal((await app.request('GET', '/api/cohorts/9999/export.csv', { token: adminToken() })).status, 404);
+  assert.equal((await app.request('GET', '/api/cohorts/export.csv')).status, 401);
+});

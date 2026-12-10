@@ -2,6 +2,7 @@ const express = require('express');
 const models = require('../models');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
 const svc = require('../lib/cohortService');
+const { buildCohortExport } = require('../lib/cohortExport');
 
 const router = express.Router();
 const admin = [authMiddleware, adminOnly];
@@ -28,6 +29,19 @@ router.get('/intake', handle(async () => {
 }));
 
 router.get('/', admin, handle(() => svc.listCohorts(models)));
+
+/** Sends the board CSV as a file download. */
+const sendExport = (cohortId) => async (req, res) => {
+  const id = cohortId(req);
+  if (id !== null) await svc.findCohort(models, id);
+  const { filename, csv } = await buildCohortExport(models, id);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(csv);
+};
+
+router.get('/export.csv', admin, handle(sendExport(() => null)));
+router.get('/:id/export.csv', admin, handle(sendExport((req) => Number(req.params.id))));
 
 router.post('/open', admin, handle((req) =>
   svc.openApplications(models, { number: req.body.number, opensAt: req.body.opens_at, closesAt: req.body.closes_at }), 201));
