@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import { portalUrl } from '../portal/hosts';
 
 interface FooterContent {
   [key: string]: string;
@@ -148,14 +149,14 @@ const Footer = () => {
             </h4>
             <ul className="text-gray-400 text-sm space-y-2">
               <li>
-                <Link to="/mentor/login" className="hover:text-orange-400 transition">
+                <a href={portalUrl('/mentor/login')} className="hover:text-orange-400 transition">
                   Mentor Login
-                </Link>
+                </a>
               </li>
               <li>
-                <Link to="/mentee/login" className="hover:text-orange-400 transition">
+                <a href={portalUrl('/mentee/login')} className="hover:text-orange-400 transition">
                   Mentee Login
-                </Link>
+                </a>
               </li>
               <li>
                 <Link to="/mentor-apply" className="hover:text-orange-400 transition">

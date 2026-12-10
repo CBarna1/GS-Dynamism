@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { MentorApplication, Content } = require('../models');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
 const { sendEmail } = require('../services/emailService');
+const { getPortalUrl } = require('../config/hosts');
 const { verifyCaptcha } = require('../utils/captcha');
 
 const router = express.Router();
@@ -246,8 +247,7 @@ router.put('/:id/approve', authMiddleware, adminOnly, async (req, res) => {
 
     // Send approval email
     try {
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-      const loginUrl = `${frontendUrl}/mentor/login`;
+      const loginUrl = `${getPortalUrl()}/mentor/login`;
       
       await sendEmail(
         application.email,

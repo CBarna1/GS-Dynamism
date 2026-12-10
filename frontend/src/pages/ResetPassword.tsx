@@ -30,7 +30,10 @@ function ResetPassword() {
       const response = await api.post('/auth/reset-password', { token, password, confirmPassword });
       const loginPath: string = response.data.loginPath || '/mentee/login';
       setSuccess(response.data.message || 'Your password has been reset.');
-      setTimeout(() => navigate(loginPath), 2500);
+      const loginUrl: string | undefined = response.data.loginUrl;
+      // Admins sign in on www, mentors and mentees on learn: leave this host if needed
+      const crossHost = loginUrl && new URL(loginUrl, window.location.href).origin !== window.location.origin;
+      setTimeout(() => (crossHost ? window.location.assign(loginUrl!) : navigate(loginPath)), 2500);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to reset password. Please try again.');
     } finally {

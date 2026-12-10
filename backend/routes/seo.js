@@ -3,6 +3,8 @@
  * Add these routes to your Express server
  */
 
+const { hostKindFor } = require('../config/hosts');
+
 module.exports = function setupSEORoutes(app) {
   /**
    * GET /robots.txt
@@ -11,6 +13,10 @@ module.exports = function setupSEORoutes(app) {
   app.get('/robots.txt', (req, res) => {
     console.log('[SEO] robots.txt requested');
     res.setHeader('Content-Type', 'text/plain');
+    // The portal (learn.*) is never indexed
+    if (hostKindFor(req.hostname) === 'portal') {
+      return res.status(200).send('User-agent: *\nDisallow: /\n');
+    }
     res.status(200).send(`# Guiding Stars Robots.txt
 # Allow search engines to crawl all public pages
 

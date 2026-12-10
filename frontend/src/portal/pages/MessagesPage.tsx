@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { Dialog } from '@headlessui/react';
-import { getStoredSession } from '../utils/authToken';
+import { getStoredSession } from '../../utils/authToken';
 
 interface Message {
   id: number;
