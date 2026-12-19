@@ -40,6 +40,7 @@ Mentee.associate = (models) => {
   Mentee.hasMany(models.ProgressEntry, { foreignKey: 'mentee_id', as: 'ProgressEntries' });
   Mentee.belongsTo(models.Cohort, { foreignKey: 'cohort_id', as: 'Cohort', constraints: false });
   Mentee.hasMany(models.Round2Document, { foreignKey: 'mentee_id', as: 'Documents', constraints: false });
+  Mentee.hasOne(models.Interview, { foreignKey: 'mentee_id', as: 'Interview', constraints: false });
 };
 
 module.exports = Mentee;

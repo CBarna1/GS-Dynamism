@@ -4,6 +4,7 @@ const { freshDb } = require('./helpers/testDb');
 const { migrateRound2 } = require('../scripts/migrateRound2');
 const { prepareDatabase } = require('../lib/prepareDatabase');
 
+const INTERVIEW_TABLES = ['panelists', 'interviews', 'interview_panelists', 'interview_reminders'];
 const MENTEE_COLUMNS = ['stage', 'round2_token_hash', 'outcome_notified_at'];
 
 /** A database shaped like production before Round 2: no stage/token columns, no documents table. */
@@ -11,6 +12,7 @@ async function preRound2Db() {
   const models = await freshDb();
   const qi = models.sequelize.getQueryInterface();
   await qi.dropTable('round2_documents');
+  for (const t of INTERVIEW_TABLES) await qi.dropTable(t);
   for (const col of MENTEE_COLUMNS) await qi.removeColumn('mentees', col);
   await qi.removeColumn('cohorts', 'round2_deadline');
   return models;
@@ -55,4 +57,15 @@ test('startup on a pre-Round-2 database succeeds', async () => {
   const models = await preRound2Db();
   await prepareDatabase(models, () => {});
   assert.ok((await models.sequelize.getQueryInterface().describeTable('mentees')).stage);
+});
+
+test('creates the interview tables; a third run changes nothing', async () => {
+  const models = await preRound2Db();
+  await migrateRound2({ sequelize: models.sequelize, models, log: () => {} });
+  await migrateRound2({ sequelize: models.sequelize, models, log: () => {} });
+  const qi = models.sequelize.getQueryInterface();
+  for (const t of INTERVIEW_TABLES) assert.ok(await qi.describeTable(t), `missing ${t}`);
+  const logged = [];
+  await migrateRound2({ sequelize: models.sequelize, models, log: (m) => logged.push(m) });
+  assert.deepEqual(logged, []);
 });

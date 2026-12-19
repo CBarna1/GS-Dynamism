@@ -1,14 +1,14 @@
 /**
  * Round 2 stages for applicants of a cohort:
- *   applied → shortlisted → documents_submitted → accepted | not_accepted
+ *   applied → shortlisted → documents_submitted → interview_scheduled → accepted | not_accepted
  * Decisions are held (application_status stays 'pending') until outcomes are sent (lib/outcomes.js).
  */
 const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { CohortError, findCohort } = require('./cohortService');
 
-const STAGES = ['applied', 'shortlisted', 'documents_submitted', 'accepted', 'not_accepted'];
-const UNDECIDED = ['applied', 'shortlisted', 'documents_submitted'];
+const STAGES = ['applied', 'shortlisted', 'documents_submitted', 'interview_scheduled', 'accepted', 'not_accepted'];
+const UNDECIDED = ['applied', 'shortlisted', 'documents_submitted', 'interview_scheduled'];
 const DECIDED = ['accepted', 'not_accepted'];
 const HIDDEN = ['email_hash', 'round2_token_hash', 'password_hash', 'verification_token', 'verification_token_expires'];
 
