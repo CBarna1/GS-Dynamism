@@ -24,3 +24,6 @@ Thumbs.db
 *.bak
 # Local data backups written by scripts (contain personal data)
 backups/
+
+# Round 2 uploads (CVs, personal statements): private, never committed
+private/

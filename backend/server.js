@@ -59,6 +59,7 @@ app.use('/api/team', require('./routes/team'));
 app.use('/api/testimonials', require('./routes/testimonials'));
 app.use('/api/graduation', require('./routes/graduation'));
 app.use('/api/cohorts', require('./routes/cohorts'));
+app.use('/api/round2', require('./routes/round2')); // public Round 2 upload link (token)
 
 // SPA Fallback using middleware (works with Express 5)
 // Exclude special routes that should return specific content

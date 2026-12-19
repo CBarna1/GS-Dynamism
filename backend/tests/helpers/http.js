@@ -10,16 +10,21 @@ async function startApp(mount) {
     const s = app.listen(0, () => resolve(s));
   });
   const base = `http://127.0.0.1:${server.address().port}`;
-  const request = async (method, path, { token, body } = {}) => {
-    const res = await fetch(base + path, {
-      method,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const text = await res.text();
+  /** `file: { field, name, bytes }` sends multipart form data instead of JSON. */
+  const request = async (method, path, { token, body, file } = {}) => {
+    const auth = token ? { Authorization: `Bearer ${token}` } : {};
+    let init = { method, headers: { 'Content-Type': 'application/json', ...auth }, body: body ? JSON.stringify(body) : undefined };
+    if (file) {
+      const form = new FormData();
+      form.append(file.field || 'file', new Blob([file.bytes]), file.name);
+      init = { method, headers: auth, body: form };
+    }
+    const res = await fetch(base + path, init);
+    const buffer = Buffer.from(await res.arrayBuffer());
+    const text = buffer.toString('utf8');
     let json = null;
     try { json = JSON.parse(text); } catch { /* not JSON (e.g. CSV) */ }
-    return { status: res.status, json, text, headers: res.headers };
+    return { status: res.status, json, text, buffer, headers: res.headers };
   };
   const close = () => new Promise((r) => {
     server.closeAllConnections();
