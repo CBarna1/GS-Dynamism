@@ -3,10 +3,10 @@ const express = require('express');
 const multer = require('multer');
 const models = require('../models');
 const { CohortError } = require('../lib/cohortService');
-const { KINDS, MAX_BYTES, round2Status, saveDocument } = require('../lib/round2');
+const { KINDS, MAX_BYTES, round2Status, assertCanUpload, saveDocument } = require('../lib/round2');
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1, fields: 0, parts: 1 } });
 
 const fail = (res, err) => {
   if (err instanceof CohortError) return res.status(err.status).json({ success: false, message: err.message });
@@ -28,7 +28,9 @@ router.get('/:token', async (req, res) => {
 
 router.post('/:token/:kind', (req, res, next) => {
   if (!KINDS.includes(req.params.kind)) return res.status(404).json({ success: false, message: 'Not found' });
-  return next();
+  // A made-up or closed link is refused before any of the file is held in memory
+  // (Node discards the unread body as it arrives; nothing is kept in memory)
+  return assertCanUpload(models, req.params.token).then(() => next(), (err) => fail(res, err));
 }, (req, res) => {
   upload.single('file')(req, res, async (uploadErr) => {
     if (uploadErr) return fail(res, uploadErr);

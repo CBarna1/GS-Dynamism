@@ -48,7 +48,7 @@ test('sends outcomes: accepted get the welcome, not accepted the rejection', asy
   await applicant('shortlisted');
   await applicant('documents_submitted');
   const out = await sendOutcomes(m, c7.id, { email: fakeEmail() }, NOW);
-  assert.deepEqual(out, { sent: 2, failed: [], undecided: 2 });
+  assert.deepEqual(out, { sent: 2, failed: [], undecided: 2, remaining: 0 });
   await yes.reload();
   await no.reload();
   assert.equal(yes.application_status, 'approved');
@@ -66,7 +66,7 @@ test('a failed email is reported and retried on the next run only for that perso
   assert.equal((await m.Mentee.findByPk(bad.id)).outcome_notified_at, null);
   sent = [];
   const second = await sendOutcomes(m, c7.id, { email: fakeEmail() }, NOW);
-  assert.deepEqual(second, { sent: 1, failed: [], undecided: 0 });
+  assert.deepEqual(second, { sent: 1, failed: [], undecided: 0, remaining: 0 });
   assert.deepEqual(sent.map((s) => s.to), [bad.email]);
   assert.ok((await m.Mentee.findByPk(ok.id)).outcome_notified_at);
 });
@@ -87,6 +87,24 @@ test('anonymised and other cohorts are untouched', async () => {
   await applicant('accepted', { anonymised_at: NOW });
   const c8 = await m.Cohort.create({ number: 8 });
   await m.Mentee.create({ first_name: 'B', last_name: 'X', email: 'b@x.com', stage: 'accepted', cohort_id: c8.id });
-  assert.deepEqual(await sendOutcomes(m, c7.id, { email: fakeEmail() }, NOW), { sent: 0, failed: [], undecided: 0 });
+  assert.deepEqual(await sendOutcomes(m, c7.id, { email: fakeEmail() }, NOW), { sent: 0, failed: [], undecided: 0, remaining: 0 });
   assert.equal(sent.length, 0);
+});
+
+test('fix: outcomes go out in batches; the rest is reported as remaining', async () => {
+  for (let i = 0; i < 5; i += 1) await applicant('not_accepted');
+  const first = await sendOutcomes(m, c7.id, { email: fakeEmail(), limit: 2 }, NOW);
+  assert.equal(first.sent, 2);
+  assert.equal(first.remaining, 3);
+  const rest = await sendOutcomes(m, c7.id, { email: fakeEmail(), limit: 10 }, NOW);
+  assert.equal(rest.sent, 3);
+  assert.equal(rest.remaining, 0);
+});
+
+test('fix: a rejection clears any earlier set-password link', async () => {
+  const a = await applicant('not_accepted', { verification_token: 'old-link', verification_token_expires: new Date(NOW.getTime() + DAY) });
+  await sendOutcomes(m, c7.id, { email: fakeEmail() }, NOW);
+  await a.reload();
+  assert.equal(a.verification_token, null);
+  assert.equal(a.verification_token_expires, null);
 });

@@ -24,6 +24,10 @@ Everything happens on **Admin → Applications**. Pick the cohort at the top.
    - Everyone not accepted gets the rejection email, and is a priority if they apply to a later cohort.
    - If an email fails, you'll see who it was. Click the button again to retry only those people.
 
+Emails go out 10 at a time, so a big batch takes a minute or two. Keep the page open until the blue "Sending…" box goes away. A yellow box means some emails failed: it names who.
+
+People with Round 2 documents can't be moved to another cohort. Deleting a mentee deletes their documents too. Open CVs only in Word or a PDF reader.
+
 Applicants going through Round 2 can't be approved or rejected on the Mentees page; that page is for official mentees and older records.
 
 Only admins can open the CVs and statements. They are deleted when the cohort is ended.

@@ -57,6 +57,11 @@ export function failureMessage(failed: Array<{ name: string }>, done: string): s
   return `${done} The email${names.length === 1 ? '' : 's'} to ${list} could not be sent.`;
 }
 
+/** Emails go in batches of this size (the server refuses more per request). */
+export const EMAIL_BATCH = 10;
+
+export const noticeTone = (failed: unknown[]): 'success' | 'warning' => (failed.length ? 'warning' : 'success');
+
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 /** Client-side check before uploading (the server checks again, including the file's contents). */

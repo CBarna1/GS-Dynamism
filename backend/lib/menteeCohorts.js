@@ -14,9 +14,20 @@ async function assignCohort(models, { menteeIds, cohortId }) {
   const cohort = await models.Cohort.findByPk(cohortId);
   if (!cohort) throw new CohortError(404, 'Cohort not found');
   if (cohort.ended_at) throw new CohortError(409, 'Cannot assign to an ended cohort');
+  // Round 2 files live in their cohort's folder and are deleted with it: they can't move
+  const ids = menteeIds.map(Number);
+  const docs = await models.Round2Document.findAll({ where: { mentee_id: { [Op.in]: ids } }, attributes: ['mentee_id'], raw: true });
+  if (docs.length) {
+    const movers = await models.Mentee.findAll({ where: { id: { [Op.in]: [...new Set(docs.map((d) => d.mentee_id))] }, cohort_id: { [Op.ne]: cohort.id } } });
+    if (movers.length) {
+      const x = movers[0];
+      const from = await models.Cohort.findByPk(x.cohort_id);
+      throw new CohortError(409, `${x.first_name} ${x.last_name} has Round 2 documents in Cohort ${from?.number} and cannot change cohort`);
+    }
+  }
   const [updated] = await models.Mentee.update(
     { cohort_id: cohort.id },
-    { where: { id: { [Op.in]: menteeIds.map(Number) }, anonymised_at: null } },
+    { where: { id: { [Op.in]: ids }, anonymised_at: null } },
   );
   return { updated };
 }

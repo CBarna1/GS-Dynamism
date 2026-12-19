@@ -42,3 +42,11 @@ describe('validateUpload', () => {
     expect(validateUpload({ name: 'cv.pdf', size: 5 * 1024 * 1024 + 1 })).toBe('Files must be 5 MB or smaller');
   });
 });
+
+describe('fix: failures are shown as warnings', () => {
+  test('noticeTone', async () => {
+    const { noticeTone } = await import('./applications');
+    expect(noticeTone([])).toBe('success');
+    expect(noticeTone([{ name: 'A B' }])).toBe('warning');
+  });
+});

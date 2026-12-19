@@ -58,6 +58,24 @@ async function round2Status(models, token, now = new Date()) {
 
 const documentPath = (doc, cohortNumber) => path.join(round2Dir(), String(cohortNumber), doc.stored_name);
 
+/** Throws (404 / 409) unless this link may upload now: checked before the request body is read. */
+async function assertCanUpload(models, token, now = new Date()) {
+  const { mentee, cohort } = await findByToken(models, token);
+  if (!isOpen(mentee, cohort, now)) throw new CohortError(409, 'Round 2 is closed');
+}
+
+/** Deletes a mentee's Round 2 files and rows (used when an admin deletes the mentee). */
+async function deleteMenteeDocuments(models, mentee) {
+  const docs = await models.Round2Document.findAll({ where: { mentee_id: mentee.id } });
+  if (!docs.length) return;
+  const cohort = await models.Cohort.findByPk(mentee.cohort_id);
+  await models.Round2Document.destroy({ where: { mentee_id: mentee.id } });
+  if (!cohort) return;
+  for (const doc of docs) {
+    await fs.promises.rm(documentPath(doc, cohort.number), { force: true }).catch((err) => console.error('Could not delete Round 2 file:', err.message));
+  }
+}
+
 async function saveDocument(models, { token, kind, buffer, originalName }, now = new Date()) {
   if (!KINDS.includes(kind)) throw new CohortError(404, 'Not found');
   const { mentee, cohort } = await findByToken(models, token);
@@ -87,4 +105,4 @@ async function saveDocument(models, { token, kind, buffer, originalName }, now =
   return { kind, original_name: safeOriginal };
 }
 
-module.exports = { KINDS, MAX_BYTES, round2Dir, detectType, round2Status, saveDocument, documentPath };
+module.exports = { KINDS, MAX_BYTES, round2Dir, detectType, round2Status, assertCanUpload, saveDocument, documentPath, deleteMenteeDocuments };

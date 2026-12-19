@@ -6,7 +6,8 @@ const { Op } = require('sequelize');
 const { cohortStatus } = require('./cohortStatus');
 const fs = require('fs');
 const { CohortError, findCohort } = require('./cohortService');
-const { documentPath } = require('./round2');
+const path = require('path');
+const { documentPath, round2Dir } = require('./round2');
 
 async function cohortSummary(models, cohortId, now = new Date()) {
   const { Mentee, Match, ProgressEntry, Message } = models;
@@ -84,6 +85,9 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
   for (const file of filesToDelete) {
     await fs.promises.rm(file, { force: true }).catch((err) => console.error('Could not delete Round 2 file:', err.message));
   }
+  // ...and the cohort's whole folder, so no file survives without a database row pointing at it
+  const cohortDir = path.join(round2Dir(), String((await findCohort(models, cohortId)).number));
+  await fs.promises.rm(cohortDir, { recursive: true, force: true }).catch((err) => console.error('Could not delete Round 2 folder:', err.message));
   return result;
 }
 

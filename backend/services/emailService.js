@@ -5,6 +5,9 @@ const { getPortalUrl } = require('../config/hosts');
 
 // Create email transporter
 const transporter = nodemailer.createTransport({
+  // One kept-open connection: bulk sends (shortlist, outcomes) don't reconnect per email
+  pool: true,
+  maxConnections: 2,
   host: process.env.EMAIL_HOST || 'mail.guidingstarszm.com',
   port: 587,
   secure: false,

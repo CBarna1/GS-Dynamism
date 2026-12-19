@@ -68,3 +68,30 @@ test('applicants in Round 2 are managed on the Applications page only', async ()
     emailService.sendWelcomeEmail = original;
   }
 });
+
+test('fix: deleting a mentee deletes their Round 2 documents; moving cohorts is refused once documents exist', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'del-round2-'));
+  process.env.ROUND2_DIR = dir;
+  try {
+    const c9 = await m.Cohort.create({ number: 9 });
+    const c10 = await m.Cohort.create({ number: 10 });
+    const x = await m.Mentee.create({ first_name: 'Del', last_name: 'X', email: 'del@x.com', application_status: 'rejected', stage: 'not_accepted', outcome_notified_at: new Date(), cohort_id: c9.id });
+    fs.mkdirSync(path.join(dir, '9'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '9', 'del-cv.pdf'), '%PDF');
+    await m.Round2Document.create({ mentee_id: x.id, kind: 'cv', stored_name: 'del-cv.pdf', original_name: 'cv.pdf', mime: 'application/pdf', size: 4 });
+
+    const move = await app.request('PUT', '/api/mentees/cohort', { token: admin(), body: { mentee_ids: [x.id], cohort_id: c10.id } });
+    assert.equal(move.status, 409);
+    assert.equal(move.json.message, 'Del X has Round 2 documents in Cohort 9 and cannot change cohort');
+
+    assert.equal((await app.request('DELETE', `/api/mentees/${x.id}`, { token: admin() })).status, 200);
+    assert.equal(fs.existsSync(path.join(dir, '9', 'del-cv.pdf')), false);
+    assert.equal(await m.Round2Document.count({ where: { mentee_id: x.id } }), 0);
+  } finally {
+    delete process.env.ROUND2_DIR;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

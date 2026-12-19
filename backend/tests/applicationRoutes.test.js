@@ -83,7 +83,7 @@ test('decide, send outcomes', async () => {
   const a = await applicant({ stage: 'documents_submitted' });
   assert.equal((await app.request('POST', '/api/applications/decide', { token: admin(), body: { mentee_ids: [a.id], outcome: 'accepted' } })).status, 200);
   const out = await app.request('POST', '/api/applications/send-outcomes', { token: admin(), body: { cohort_id: c7.id } });
-  assert.deepEqual(out.json.data, { sent: 1, failed: [], undecided: 0 });
+  assert.deepEqual(out.json.data, { sent: 1, failed: [], undecided: 0, remaining: 0 });
   assert.equal(mails[0].type, 'welcome');
   const back = await app.request('POST', `/api/applications/${a.id}/move-back`, { token: admin() });
   assert.equal(back.status, 409);
@@ -100,4 +100,14 @@ test('document download: admin only, attachment, safe filename', async () => {
   assert.equal(res.headers.get('content-disposition'), 'attachment; filename="my _cv___.pdf"');
   assert.equal(res.text, '%PDF-1.4 hello');
   assert.equal((await app.request('GET', '/api/applications/documents/9999', { token: admin() })).status, 404);
+});
+
+test('fix: at most 10 applicants per shortlist request', async () => {
+  await c7.update({ round2_deadline: new Date('2099-01-01T00:00:00Z') });
+  const ids = [];
+  for (let i = 0; i < 21; i += 1) ids.push((await applicant()).id);
+  const res = await app.request('POST', '/api/applications/shortlist', { token: admin(), body: { mentee_ids: ids } });
+  assert.equal(res.status, 400);
+  assert.equal(res.json.message, 'Select at most 10 applicants at a time');
+  assert.equal(mails.length, 0);
 });

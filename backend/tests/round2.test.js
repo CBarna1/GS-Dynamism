@@ -147,3 +147,14 @@ test('deadline is exclusive; decided applicants are closed', async () => {
   await mentee.update({ stage: 'not_accepted' });
   await assert.rejects(save(new Date()), closed);
 });
+
+test('fix: an invalid link is refused before the body is read (no memory use)', async () => {
+  const big = Buffer.concat([PDF, Buffer.alloc(6 * 1024 * 1024)]);
+  const res = await upload('cv', 'big.pdf', big, 'b'.repeat(64));
+  assert.equal(res.status, 404);
+  assert.equal(res.json.message, 'This link is not valid');
+  await mentee.update({ stage: 'not_accepted' });
+  const closed = await upload('cv', 'big.pdf', big);
+  assert.equal(closed.status, 409);
+  assert.equal(closed.json.message, 'Round 2 is closed');
+});

@@ -3,7 +3,7 @@ import api from '../services/api';
 import { downloadFile } from '../utils/download';
 import { isoToLocalInput, localInputToIso, type CohortRow } from '../utils/cohorts';
 import {
-  TABS, failureMessage, formatZambiaTime, rowsForTab, stageLabel,
+  EMAIL_BATCH, TABS, failureMessage, formatZambiaTime, noticeTone, rowsForTab, stageLabel,
   type ApplicationRow, type Stage, type TabKey,
 } from '../utils/applications';
 import { errorMessage, inputClass, primaryButton, primaryStyle, secondaryButton } from '../components/cohorts/ui';
@@ -33,6 +33,8 @@ export default function Applications() {
   const [deadlineInput, setDeadlineInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [tone, setTone] = useState<'success' | 'warning'>('success');
+  const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
 
   // Cohorts: not ended; default to the one taking applications, else the newest
@@ -63,17 +65,21 @@ export default function Applications() {
     load();
   }, [load]);
 
-  const run = async (action: () => Promise<string>) => {
+  /** An action returns its message and whether anyone was missed (warning instead of success). */
+  const run = async (action: () => Promise<string | { text: string; failed: unknown[] }>) => {
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      setNotice(await action());
-      await load();
+      const out = await action();
+      setNotice(typeof out === 'string' ? out : out.text);
+      setTone(typeof out === 'string' ? 'success' : noticeTone(out.failed));
     } catch (err) {
       setError(errorMessage(err, 'Something went wrong.'));
     } finally {
+      setProgress('');
       setBusy(false);
+      await load();
     }
   };
 
@@ -92,9 +98,17 @@ export default function Applications() {
   });
 
   const shortlist = (resend: boolean) => run(async () => {
-    const res = await api.post(resend ? '/applications/resend-link' : '/applications/shortlist', { mentee_ids: ids });
-    const { shortlisted, failed } = res.data.data;
-    return failureMessage(failed, resend ? `New link sent to ${shortlisted}.` : `Shortlisted ${shortlisted}. Upload links sent.`);
+    // Batches of EMAIL_BATCH, one after another, so no request runs long
+    let shortlisted = 0;
+    const failed: Array<{ name: string }> = [];
+    for (let i = 0; i < ids.length; i += EMAIL_BATCH) {
+      setProgress(`Sending ${Math.min(i + EMAIL_BATCH, ids.length)} of ${ids.length}…`);
+      const res = await api.post(resend ? '/applications/resend-link' : '/applications/shortlist', { mentee_ids: ids.slice(i, i + EMAIL_BATCH) });
+      shortlisted += res.data.data.shortlisted;
+      failed.push(...res.data.data.failed);
+    }
+    const text = failureMessage(failed, resend ? `New link sent to ${shortlisted}.` : `Shortlisted ${shortlisted}. Upload links sent.`);
+    return { text: failed.length ? `${text} Use Resend link on the Shortlisted tab for them.` : text, failed };
   });
 
   const decide = (outcome: 'accepted' | 'not_accepted') => run(async () => {
@@ -109,9 +123,17 @@ export default function Applications() {
     const warning = undecided > 0 ? `\n\n${undecided} applicants have no decision yet and will not be emailed.` : '';
     if (!window.confirm(`Send outcome emails to ${unsent} applicants of Cohort ${data?.cohort.number}?${warning}`)) return;
     run(async () => {
-      const res = await api.post('/applications/send-outcomes', { cohort_id: cohortId });
-      const { sent, failed } = res.data.data;
-      return failureMessage(failed, `Sent ${sent} outcome emails.${failed.length ? ' Click again to retry the failed ones.' : ''}`);
+      // Batches until nobody is left; people who fail are skipped for the rest of this click
+      let sent = 0;
+      const failed: Array<{ id: number; name: string }> = [];
+      for (;;) {
+        setProgress(`Sent ${sent} so far…`);
+        const res = await api.post('/applications/send-outcomes', { cohort_id: cohortId, skip_ids: failed.map((f) => f.id) });
+        sent += res.data.data.sent;
+        failed.push(...res.data.data.failed);
+        if (res.data.data.remaining === 0) break;
+      }
+      return { text: failureMessage(failed, `Sent ${sent} outcome emails.${failed.length ? ' Click again to retry the failed ones.' : ''}`), failed };
     });
   };
 
@@ -186,7 +208,12 @@ export default function Applications() {
           </label>
         </div>
 
-        {notice && <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-green-800">{notice}</div>}
+        {progress && <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800">{progress} Keep this page open.</div>}
+        {notice && (
+          <div className={`mb-4 rounded-lg border px-4 py-3 ${tone === 'warning' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-green-200 bg-green-50 text-green-800'}`}>
+            {notice}
+          </div>
+        )}
         {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">{error}</div>}
         {!cohorts.length && !error && <p className="text-gray-600">No running cohorts. Open applications on the Cohorts page first.</p>}
 

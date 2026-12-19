@@ -19,6 +19,7 @@ const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
 const emailService = require('../services/emailService');
 const { approveMentee } = require('../lib/approval');
+const { deleteMenteeDocuments } = require('../lib/round2');
 const { verifyCaptcha } = require('../utils/captcha');
 
 // Helper for token generation
@@ -119,7 +120,7 @@ exports.updateMentee = async (req, res) => {
       // Set-password link (7 days) + welcome email
       emailResult = await approveMentee(models, mentee);
     } else if (newStatus === 'rejected' && oldStatus !== 'rejected') {
-      await mentee.update(changes);
+      await mentee.update({ ...changes, verification_token: null, verification_token_expires: null });
       emailResult = await emailService.sendRejectionEmail(mentee.email, mentee.first_name);
       if (!emailResult?.success) console.error(`❌ Rejection email failed for mentee ${mentee.id}:`, emailResult?.error);
     } else {
@@ -183,6 +184,7 @@ exports.deleteMentee = async (req, res) => {
   try {
     const mentee = await Mentee.findByPk(req.params.id);
     if (!mentee) return res.status(404).json({ success: false, message: 'Mentee not found' });
+    await deleteMenteeDocuments(models, mentee);
     await mentee.destroy();
     res.json({ success: true, message: 'Mentee deleted successfully' });
   } catch (error) {

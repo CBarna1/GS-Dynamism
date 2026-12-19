@@ -11,6 +11,12 @@ const { sendOutcomes } = require('../lib/outcomes');
 const { documentPath } = require('../lib/round2');
 
 const router = express.Router();
+/** Emails per request: keeps each request well inside nginx's 60 s limit; the page sends batches in turn. */
+const BATCH = 10;
+const batchOf = (ids) => {
+  if (Array.isArray(ids) && ids.length > BATCH) throw new CohortError(400, `Select at most ${BATCH} applicants at a time`);
+  return ids;
+};
 const admin = [authMiddleware, adminOnly];
 
 const handle = (fn) => async (req, res) => {
@@ -38,17 +44,18 @@ async function emailLinks(issued) {
 router.get('/', admin, handle((req) => stages.listApplications(models, req.query.cohort_id)));
 
 router.post('/shortlist', admin, handle(async (req) =>
-  emailLinks(await stages.shortlist(models, { menteeIds: req.body?.mentee_ids }))));
+  emailLinks(await stages.shortlist(models, { menteeIds: batchOf(req.body?.mentee_ids) }))));
 
 router.post('/resend-link', admin, handle(async (req) =>
-  emailLinks(await stages.shortlist(models, { menteeIds: req.body?.mentee_ids, regenerate: true }))));
+  emailLinks(await stages.shortlist(models, { menteeIds: batchOf(req.body?.mentee_ids), regenerate: true }))));
 
 router.post('/decide', admin, handle((req) =>
   stages.decide(models, { menteeIds: req.body?.mentee_ids, outcome: req.body?.outcome })));
 
 router.post('/send-outcomes', admin, handle(async (req) => {
   const cohort = await findCohort(models, req.body?.cohort_id);
-  return sendOutcomes(models, cohort.id);
+  const skip = Array.isArray(req.body?.skip_ids) ? req.body.skip_ids.map(Number) : [];
+  return sendOutcomes(models, cohort.id, { limit: BATCH, skipIds: skip });
 }));
 
 router.post('/:id/move-back', admin, handle((req) => stages.moveBack(models, { menteeId: req.params.id })));

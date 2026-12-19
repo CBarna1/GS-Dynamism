@@ -171,3 +171,20 @@ test('ending a cohort deletes its Round 2 files and links, keeps stages', async 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('fix: ending a cohort removes its whole Round 2 folder, including files no row points to', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'end-orphans-'));
+  process.env.ROUND2_DIR = dir;
+  try {
+    fs.mkdirSync(path.join(dir, '6'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '6', 'orphan-from-deleted-mentee.pdf'), '%PDF');
+    await endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 1 }, NOW);
+    assert.equal(fs.existsSync(path.join(dir, '6')), false);
+  } finally {
+    delete process.env.ROUND2_DIR;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
