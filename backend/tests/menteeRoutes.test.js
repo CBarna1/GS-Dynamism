@@ -41,3 +41,30 @@ test('editing a mentee: cohort rules apply, protected fields ignored, closed acc
   const locked = await app.request('PUT', `/api/mentees/${gone.id}`, { token: admin(), body: { first_name: 'Back' } });
   assert.equal(locked.status, 409);
 });
+
+test('applicants in Round 2 are managed on the Applications page only', async () => {
+  const emailService = require('../services/emailService');
+  const c7 = await m.Cohort.create({ number: 7 });
+  const staged = await m.Mentee.create({ first_name: 'Stage', last_name: 'D', email: 'staged@x.com', application_status: 'pending', stage: 'shortlisted', cohort_id: c7.id });
+  const notified = await m.Mentee.create({ first_name: 'Done', last_name: 'D', email: 'done@x.com', application_status: 'approved', stage: 'accepted', outcome_notified_at: new Date(), cohort_id: c7.id });
+  const list = await app.request('GET', '/api/mentees', { token: admin() });
+  const ids = list.json.data.map((x) => x.id);
+  assert.ok(!ids.includes(staged.id));
+  assert.ok(ids.includes(notified.id));
+  const refused = await app.request('PUT', `/api/mentees/${staged.id}`, { token: admin(), body: { application_status: 'approved' } });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.json.message, 'Use the Applications page for this applicant');
+
+  // Older records still use this page, and email failures are reported
+  const original = emailService.sendWelcomeEmail;
+  emailService.sendWelcomeEmail = async () => ({ success: false, error: 'SMTP down' });
+  try {
+    const old = await m.Mentee.create({ first_name: 'Old', last_name: 'R', email: 'old@x.com', application_status: 'pending' });
+    const res = await app.request('PUT', `/api/mentees/${old.id}`, { token: admin(), body: { application_status: 'approved' } });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.email_warning, 'The email to Old R could not be sent: SMTP down');
+    assert.equal((await m.Mentee.findByPk(old.id)).application_status, 'approved');
+  } finally {
+    emailService.sendWelcomeEmail = original;
+  }
+});

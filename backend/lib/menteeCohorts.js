@@ -26,7 +26,12 @@ const isPriorityPending = (x) => Boolean(x.priority) && x.application_status ===
 /** All mentees, pending re-applicants first, then newest; with cohort numbers resolved. */
 async function listMenteesForAdmin(models) {
   const { Mentee, Cohort } = models;
-  const mentees = await Mentee.findAll({ attributes: { exclude: ['email_hash', 'password_hash', 'verification_token'] }, raw: true });
+  // Round 2 applicants appear here only once their outcome has been sent (until then: Applications page)
+  const mentees = await Mentee.findAll({
+    where: { [Op.or]: [{ stage: null }, { outcome_notified_at: { [Op.ne]: null } }] },
+    attributes: { exclude: ['email_hash', 'password_hash', 'verification_token', 'round2_token_hash'] },
+    raw: true,
+  });
   const cohortNumber = new Map((await Cohort.findAll({ attributes: ['id', 'number'], raw: true })).map((c) => [c.id, c.number]));
   const byId = new Map(mentees.map((x) => [x.id, x]));
 

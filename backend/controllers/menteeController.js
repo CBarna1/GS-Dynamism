@@ -17,12 +17,11 @@ exports.assignCohort = async (req, res) => {
 };
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
-const crypto = require('crypto');
-const { sendWelcomeEmail, sendRejectionEmail } = require('../services/emailService');
+const emailService = require('../services/emailService');
+const { approveMentee } = require('../lib/approval');
 const { verifyCaptcha } = require('../utils/captcha');
 
 // Helper for token generation
-const generateVerificationToken = () => crypto.randomBytes(32).toString('hex');
 
 /**
  * GET ALL MENTEES (Admin)
@@ -99,6 +98,12 @@ exports.updateMentee = async (req, res) => {
       return res.status(409).json({ success: false, message: "This mentee's account has been closed" });
     }
 
+    // Round 2 applicants are decided on the Applications page (one path for decisions)
+    if (mentee.stage && !mentee.outcome_notified_at
+      && application_status !== undefined && application_status !== mentee.application_status) {
+      return res.status(409).json({ success: false, message: 'Use the Applications page for this applicant' });
+    }
+
     // Cohort changes follow the cohort rules (no ended cohorts)
     if (req.body.cohort_id !== undefined && req.body.cohort_id !== mentee.cohort_id) {
       await assignCohort(models, { menteeIds: [mentee.id], cohortId: req.body.cohort_id });
@@ -108,42 +113,25 @@ exports.updateMentee = async (req, res) => {
     const oldStatus = mentee.application_status;
     const newStatus = application_status;
 
-    // Admin approved the application
+    // Email functions report failure in their result (they don't throw): pass it on to the admin
+    let emailResult = { success: true };
     if (newStatus === 'approved' && oldStatus !== 'approved') {
-      // Generate password-setting token
-      const verificationToken = generateVerificationToken();
-      const tokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-      await mentee.update({
-        application_status: 'approved',  // Mark as approved
-        verification_token: verificationToken,
-        verification_token_expires: tokenExpiry,
-        email_verified: false
-      });
-
-      // Send approval email with password-setting link
-      console.log('📧 Sending approval email to:', mentee.email);
-      try {
-        await sendWelcomeEmail(mentee.email, mentee.first_name, verificationToken);
-        console.log('✅ Approval email sent successfully to:', mentee.email);
-      } catch (emailErr) {
-        console.error('❌ Approval email failed:', emailErr.message);
-      }
-    } 
-    else if (newStatus === 'rejected' && oldStatus !== 'rejected') {
+      // Set-password link (7 days) + welcome email
+      emailResult = await approveMentee(models, mentee);
+    } else if (newStatus === 'rejected' && oldStatus !== 'rejected') {
       await mentee.update(changes);
-      try {
-        await sendRejectionEmail(mentee.email, mentee.first_name);
-      } catch (emailErr) {
-        console.error('❌ Rejection email failed:', emailErr.message);
-      }
-    } 
-    else {
+      emailResult = await emailService.sendRejectionEmail(mentee.email, mentee.first_name);
+      if (!emailResult?.success) console.error(`❌ Rejection email failed for mentee ${mentee.id}:`, emailResult?.error);
+    } else {
       await mentee.update(changes);
     }
 
     const updatedMentee = await Mentee.findByPk(id);
-    res.json({ success: true, data: updatedMentee });
+    const body = { success: true, data: updatedMentee };
+    if (!emailResult?.success) {
+      body.email_warning = `The email to ${mentee.first_name} ${mentee.last_name} could not be sent: ${emailResult?.error || 'unknown error'}`;
+    }
+    res.json(body);
 
   } catch (error) {
     if (error instanceof CohortError) return res.status(error.status).json({ success: false, message: error.message });
