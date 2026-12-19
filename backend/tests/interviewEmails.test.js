@@ -1,3 +1,4 @@
+process.env.NODE_ENV = 'test'; // no SMTP connection check when emailService loads
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { buildIcs } = require('../lib/ics');
