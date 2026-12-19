@@ -77,6 +77,12 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
       docs.forEach((doc) => filesToDelete.push(documentPath(doc, cohort.number)));
       await models.Round2Document.destroy({ where: { mentee_id: { [Op.in]: ids } }, transaction });
       await Mentee.update({ round2_token_hash: null }, { where: { id: { [Op.in]: ids } }, transaction });
+      // Interviews: dates stay for reports; meeting links and the reminder log go
+      const interviewIds = (await models.Interview.findAll({ where: { mentee_id: { [Op.in]: ids } }, attributes: ['id'], raw: true, transaction })).map((i) => i.id);
+      if (interviewIds.length) {
+        await models.Interview.update({ meeting_link: null }, { where: { id: { [Op.in]: interviewIds } }, transaction });
+        await models.InterviewReminder.destroy({ where: { interview_id: { [Op.in]: interviewIds } }, transaction });
+      }
     }
     return { anonymised: mentees.length };
   });

@@ -7,10 +7,12 @@ const EXPORT_COLUMNS = [
   'Priority re-applicant', 'Previous application ID', 'Applied on', 'Email verified',
   'Background', 'Goals', 'Preferences', 'Mentor name', 'Mentor email', 'Matched on',
   'Match status', 'Progress entries', 'Messages sent by mentee', 'Anonymised on',
-  'Stage', 'CV submitted', 'Personal statement submitted',
+  'Stage', 'CV submitted', 'Personal statement submitted', 'Interview date', 'Outcome',
 ];
 
 const isoDay = (date) => date.toISOString().slice(0, 10);
+/** "2027-02-02 10:00" in Zambia time (UTC+2, no daylight saving). */
+const zambiaDateTime = (date) => new Date(new Date(date).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 16).replace('T', ' ');
 
 function exportFilename(cohortNumber, today = new Date()) {
   const label = cohortNumber === null ? 'all-cohorts' : `cohort-${cohortNumber}`;
@@ -45,13 +47,15 @@ async function buildCohortExport(models, cohortId) {
 
   const progress = countBy(await ProgressEntry.findAll({ where: { mentee_id: { [Op.in]: ids } }, attributes: ['mentee_id'], raw: true }), 'mentee_id');
   const STAGE_LABELS = {
-    applied: 'Applied', shortlisted: 'Shortlisted', documents_submitted: 'Documents submitted', accepted: 'Accepted', not_accepted: 'Not accepted',
+    applied: 'Applied', shortlisted: 'Shortlisted', documents_submitted: 'Documents submitted', interview_scheduled: 'Interview scheduled', accepted: 'Accepted', not_accepted: 'Not accepted',
   };
   const docKinds = new Map();
   for (const d of await models.Round2Document.findAll({ where: { mentee_id: { [Op.in]: ids } }, attributes: ['mentee_id', 'kind'], raw: true })) {
     if (!docKinds.has(d.mentee_id)) docKinds.set(d.mentee_id, new Set());
     docKinds.get(d.mentee_id).add(d.kind);
   }
+  const interviewAt = new Map((await models.Interview.findAll({ where: { mentee_id: { [Op.in]: ids }, cancelled_at: null }, attributes: ['mentee_id', 'starts_at'], raw: true }))
+    .map((i) => [i.mentee_id, i.starts_at]));
   const sent = countBy(await Message.findAll({ where: { sender_role: 'mentee', sender_id: { [Op.in]: ids } }, attributes: ['sender_id'], raw: true }), 'sender_id');
 
   const rows = mentees.map((x) => {
@@ -84,6 +88,8 @@ async function buildCohortExport(models, cohortId) {
       STAGE_LABELS[x.stage] || null,
       Boolean(docKinds.get(x.id)?.has('cv')),
       Boolean(docKinds.get(x.id)?.has('ps')),
+      interviewAt.has(x.id) ? zambiaDateTime(interviewAt.get(x.id)) : null,
+      { accepted: 'Accepted', not_accepted: 'Not accepted' }[x.stage] || null,
     ];
   });
 

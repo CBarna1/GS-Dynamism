@@ -9,6 +9,8 @@ const { CohortError, findCohort } = require('../lib/cohortService');
 const stages = require('../lib/applicationStages');
 const { sendOutcomes } = require('../lib/outcomes');
 const { documentPath } = require('../lib/round2');
+const panelists = require('../lib/panelists');
+const { scheduleInterview } = require('../lib/interviews');
 
 const router = express.Router();
 /** Emails per request: keeps each request well inside nginx's 60 s limit; the page sends batches in turn. */
@@ -42,6 +44,30 @@ async function emailLinks(issued) {
 }
 
 router.get('/', admin, handle((req) => stages.listApplications(models, req.query.cohort_id)));
+
+// Interview panelists (declared before the /:id routes)
+router.get('/panelists', admin, handle(() => panelists.listPanelists(models)));
+router.post('/panelists', admin, handle(async (req) => {
+  const p = await panelists.addPanelist(models, req.body);
+  return { id: p.id, name: p.name, email: p.email };
+}));
+router.put('/panelists/:id', admin, handle(async (req) => {
+  const p = await panelists.updatePanelist(models, Number(req.params.id), req.body);
+  return { id: p.id, name: p.name, email: p.email };
+}));
+router.delete('/panelists/:id', admin, handle((req) => panelists.removePanelist(models, Number(req.params.id))));
+
+/** Schedules or edits one applicant's interview (one per request: emails stay inside the proxy timeout). */
+router.post('/:id/interview', admin, handle(async (req) => {
+  const { interview, failed } = await scheduleInterview(models, {
+    menteeId: req.params.id,
+    startsAt: req.body?.starts_at,
+    minutes: req.body?.duration_minutes ?? 45,
+    meetingLink: req.body?.meeting_link,
+    panelistIds: req.body?.panelist_ids,
+  });
+  return { interview: { id: interview.id, starts_at: interview.starts_at }, failed };
+}));
 
 router.post('/shortlist', admin, handle(async (req) =>
   emailLinks(await stages.shortlist(models, { menteeIds: batchOf(req.body?.mentee_ids) }))));

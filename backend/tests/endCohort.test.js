@@ -188,3 +188,14 @@ test('fix: ending a cohort removes its whole Round 2 folder, including files no 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('ending a cohort clears interview meeting links and reminder log, keeps dates', async () => {
+  const when = new Date('2027-02-02T08:00:00Z');
+  const iv = await m.Interview.create({ mentee_id: jane.id, starts_at: when, meeting_link: 'https://meet.google.com/x', invited_at: when });
+  await m.InterviewReminder.create({ interview_id: iv.id, recipient: 'applicant', kind: '24h', sent_at: when });
+  await endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 1 }, NOW);
+  await iv.reload();
+  assert.equal(iv.meeting_link, null);
+  assert.equal(iv.starts_at.toISOString(), when.toISOString());
+  assert.equal(await m.InterviewReminder.count({ where: { interview_id: iv.id } }), 0);
+});

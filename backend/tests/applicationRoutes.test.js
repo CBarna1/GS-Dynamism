@@ -28,6 +28,10 @@ before(async () => {
   emailService.sendShortlistEmail = fake('shortlist');
   emailService.sendWelcomeEmail = fake('welcome');
   emailService.sendRejectionEmail = fake('rejection');
+  emailService.sendEmail = async (to, subject, html, extra) => {
+    mails.push({ type: 'interview', to, subject, icalEvent: extra?.icalEvent });
+    return failing.has(to) ? { success: false, error: 'SMTP down' } : { success: true };
+  };
   app = await startApp((a) => {
     a.use('/api/applications', require('../routes/applications'));
     a.use('/api/cohorts', require('../routes/cohorts'));
@@ -55,7 +59,9 @@ const applicant = (extra = {}) => {
 test('every route needs an admin', async () => {
   for (const [method, url] of [['GET', `/api/applications?cohort_id=1`], ['POST', '/api/applications/shortlist'], ['POST', '/api/applications/resend-link'],
     ['POST', '/api/applications/decide'], ['POST', '/api/applications/1/move-back'], ['POST', '/api/applications/send-outcomes'],
-    ['GET', '/api/applications/documents/1'], ['PUT', '/api/cohorts/1/round2-deadline']]) {
+    ['GET', '/api/applications/documents/1'], ['PUT', '/api/cohorts/1/round2-deadline'],
+    ['GET', '/api/applications/panelists'], ['POST', '/api/applications/panelists'], ['PUT', '/api/applications/panelists/1'],
+    ['DELETE', '/api/applications/panelists/1'], ['POST', '/api/applications/1/interview']]) {
     assert.equal((await app.request(method, url)).status, 401, `${method} ${url}`);
     assert.equal((await app.request(method, url, { token: tokenFor({ id: 2, role: 'mentor' }) })).status, 403, `${method} ${url} as mentor`);
   }
@@ -111,4 +117,33 @@ test('fix: at most 10 applicants per shortlist request', async () => {
   assert.equal(res.status, 400);
   assert.equal(res.json.message, 'Select at most 10 applicants at a time');
   assert.equal(mails.length, 0);
+});
+
+test('panelists CRUD and scheduling an interview through the API', async () => {
+  await m.Panelist.destroy({ where: {} });
+  const add = await app.request('POST', '/api/applications/panelists', { token: admin(), body: { name: 'Alice Phiri', email: 'alice@gs.org' } });
+  assert.equal(add.status, 200);
+  const id = add.json.data.id;
+  assert.equal((await app.request('POST', '/api/applications/panelists', { token: admin(), body: { name: 'A', email: 'alice@gs.org' } })).status, 409);
+  assert.equal((await app.request('PUT', `/api/applications/panelists/${id}`, { token: admin(), body: { name: 'Alice P', email: 'alice@gs.org' } })).status, 200);
+  const list = await app.request('GET', '/api/applications/panelists', { token: admin() });
+  assert.deepEqual(list.json.data.map((p) => p.name), ['Alice P']);
+
+  const a = await applicant({ stage: 'documents_submitted' });
+  const body = { starts_at: '2099-02-01T08:00:00.000Z', duration_minutes: 45, meeting_link: 'https://meet.google.com/x', panelist_ids: [id] };
+  const bad = await app.request('POST', `/api/applications/${a.id}/interview`, { token: admin(), body: { ...body, meeting_link: 'http://x' } });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.json.message, 'Enter the meeting link starting with https://');
+  const ok = await app.request('POST', `/api/applications/${a.id}/interview`, { token: admin(), body });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json.data.failed, []);
+  assert.equal((await m.Mentee.findByPk(a.id)).stage, 'interview_scheduled');
+  assert.equal(mails.length, 2);
+  assert.ok(mails.every((x) => x.icalEvent?.method === 'REQUEST'));
+  const listed = await app.request('GET', `/api/applications?cohort_id=${c7.id}`, { token: admin() });
+  assert.equal(listed.json.data.counts.interview_scheduled, 1);
+  assert.equal(listed.json.data.rows[0].interview.panelists[0].name, 'Alice P');
+
+  assert.equal((await app.request('DELETE', `/api/applications/panelists/${id}`, { token: admin() })).status, 200);
+  assert.deepEqual((await app.request('GET', '/api/applications/panelists', { token: admin() })).json.data, []);
 });
