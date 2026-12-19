@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { freshDb } = require('./helpers/testDb');
 const { buildCohortExport, exportFilename, EXPORT_COLUMNS } = require('../lib/cohortExport');
 
-const HEADER = 'Cohort,Mentee ID,First name,Last name,Email,Phone,Status,Priority re-applicant,Previous application ID,Applied on,Email verified,Background,Goals,Preferences,Mentor name,Mentor email,Matched on,Match status,Progress entries,Messages sent by mentee,Anonymised on';
+const HEADER = 'Cohort,Mentee ID,First name,Last name,Email,Phone,Status,Priority re-applicant,Previous application ID,Applied on,Email verified,Background,Goals,Preferences,Mentor name,Mentor email,Matched on,Match status,Progress entries,Messages sent by mentee,Anonymised on,Stage,CV submitted,Personal statement submitted';
 
 let m;
 let c6;
@@ -78,4 +78,17 @@ test('all cohorts: unassigned last with an empty cohort cell', async () => {
 test('filenames', () => {
   assert.equal(exportFilename(6, new Date('2026-12-10T12:00:00Z')), 'guiding-stars-cohort-6-2026-12-10.csv');
   assert.equal(exportFilename(null, new Date('2026-12-10T12:00:00Z')), 'guiding-stars-all-cohorts-2026-12-10.csv');
+});
+
+test('Round 2 columns: stage label and documents', async () => {
+  await jane.update({ stage: 'documents_submitted' });
+  await m.Round2Document.create({ mentee_id: jane.id, kind: 'cv', stored_name: 'x.pdf', original_name: 'cv.pdf', mime: 'application/pdf', size: 4 });
+  const rows = parse((await buildCohortExport(m, c6.id)).csv).slice(1);
+  const col = (r, name) => r[EXPORT_COLUMNS.indexOf(name)];
+  const j = rows.find((x) => x[1] === String(jane.id));
+  assert.equal(col(j, 'Stage'), 'Documents submitted');
+  assert.equal(col(j, 'CV submitted'), 'Yes');
+  assert.equal(col(j, 'Personal statement submitted'), 'No');
+  const g = rows.find((x) => x[1] === String(gone.id));
+  assert.equal(col(g, 'Stage'), '');
 });

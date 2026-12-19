@@ -4,7 +4,9 @@
  */
 const { Op } = require('sequelize');
 const { cohortStatus } = require('./cohortStatus');
+const fs = require('fs');
 const { CohortError, findCohort } = require('./cohortService');
+const { documentPath } = require('./round2');
 
 async function cohortSummary(models, cohortId, now = new Date()) {
   const { Mentee, Match, ProgressEntry, Message } = models;
@@ -34,7 +36,8 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
     throw new CohortError(409, `Cohort ${cohort.number} has no mentees. Assign mentees before ending it.`);
   }
 
-  return sequelize.transaction(async (transaction) => {
+  const filesToDelete = [];
+  const result = await sequelize.transaction(async (transaction) => {
     // Claim the cohort atomically: of two simultaneous requests only one updates the row
     const [claimed] = await Cohort.update(
       { ended_at: now, ended_by: adminId },
@@ -66,8 +69,22 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
         { where: { mentee_id: { [Op.in]: mentees.map((x) => x.id) }, status: 'active' }, transaction },
       );
     }
+    // Round 2: documents (CVs, statements) go with the personal data; stages stay for reports
+    const ids = (await Mentee.findAll({ where: { cohort_id: cohort.id }, attributes: ['id'], raw: true, transaction })).map((x) => x.id);
+    if (ids.length) {
+      const docs = await models.Round2Document.findAll({ where: { mentee_id: { [Op.in]: ids } }, transaction });
+      docs.forEach((doc) => filesToDelete.push(documentPath(doc, cohort.number)));
+      await models.Round2Document.destroy({ where: { mentee_id: { [Op.in]: ids } }, transaction });
+      await Mentee.update({ round2_token_hash: null }, { where: { id: { [Op.in]: ids } }, transaction });
+    }
     return { anonymised: mentees.length };
   });
+
+  // Files after commit: a file left behind is logged, never undoes the anonymisation
+  for (const file of filesToDelete) {
+    await fs.promises.rm(file, { force: true }).catch((err) => console.error('Could not delete Round 2 file:', err.message));
+  }
+  return result;
 }
 
 /** Undo an end that changed nobody: allowed only while the cohort has no mentees at all. */

@@ -147,15 +147,3 @@ test('deadline is exclusive; decided applicants are closed', async () => {
   await mentee.update({ stage: 'not_accepted' });
   await assert.rejects(save(new Date()), closed);
 });
-
-test('deleteCohortFiles removes that cohort\'s files and rows only', async () => {
-  await upload('cv', 'cv.pdf', PDF);
-  const c8 = await m.Cohort.create({ number: 8, round2_deadline: new Date('2099-01-01T00:00:00Z') });
-  const other = await m.Mentee.create({ first_name: 'O', last_name: 'X', email: 'o@x.com', cohort_id: c8.id, stage: 'shortlisted', round2_token_hash: hashToken('c'.repeat(64)) });
-  await upload('cv', 'cv.pdf', PDF, 'c'.repeat(64));
-  await round2.deleteCohortFiles(m, c7.id);
-  assert.equal(filesOnDisk().length, 0);
-  assert.equal(await m.Round2Document.count({ where: { mentee_id: mentee.id } }), 0);
-  assert.equal(await m.Round2Document.count({ where: { mentee_id: other.id } }), 1);
-  assert.equal(fs.readdirSync(path.join(DIR, '8')).length, 1);
-});

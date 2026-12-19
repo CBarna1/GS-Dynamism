@@ -5,7 +5,6 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { Op } = require('sequelize');
 const { CohortError } = require('./cohortService');
 const { hashToken } = require('./applicationStages');
 
@@ -88,16 +87,4 @@ async function saveDocument(models, { token, kind, buffer, originalName }, now =
   return { kind, original_name: safeOriginal };
 }
 
-/** Deletes every Round 2 file and row of a cohort (end of cohort). Returns the number removed. */
-async function deleteCohortFiles(models, cohortId) {
-  const cohort = await models.Cohort.findByPk(cohortId);
-  if (!cohort) return 0;
-  const ids = (await models.Mentee.findAll({ where: { cohort_id: cohort.id }, attributes: ['id'], raw: true })).map((x) => x.id);
-  if (!ids.length) return 0;
-  const docs = await models.Round2Document.findAll({ where: { mentee_id: { [Op.in]: ids } } });
-  for (const doc of docs) await fs.promises.rm(documentPath(doc, cohort.number), { force: true });
-  await models.Round2Document.destroy({ where: { mentee_id: { [Op.in]: ids } } });
-  return docs.length;
-}
-
-module.exports = { KINDS, MAX_BYTES, round2Dir, detectType, round2Status, saveDocument, documentPath, deleteCohortFiles };
+module.exports = { KINDS, MAX_BYTES, round2Dir, detectType, round2Status, saveDocument, documentPath };
