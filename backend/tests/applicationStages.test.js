@@ -68,13 +68,14 @@ test('resending issues a new token and the old one stops matching', async () => 
   assert.notEqual(row.round2_token_hash, stages.hashToken(first));
 });
 
-test('decide: not accepted from any undecided stage; accepted only after documents', async () => {
+test('decide: not accepted from any undecided stage; accepted only after an interview', async () => {
   const applied = await applicant();
   const shortlisted = await applicant({ stage: 'shortlisted' });
-  const submitted = await applicant({ stage: 'documents_submitted' });
-  await rejects(stages.decide(m, { menteeIds: [shortlisted.id], outcome: 'accepted' }), 409, 'Only applicants who submitted documents can be accepted');
-  assert.deepEqual(await stages.decide(m, { menteeIds: [applied.id, shortlisted.id], outcome: 'not_accepted' }), { updated: 2 });
-  assert.deepEqual(await stages.decide(m, { menteeIds: [submitted.id], outcome: 'accepted' }), { updated: 1 });
+  const submitted = await applicant({ stage: 'interview_scheduled' });
+  await m.Interview.create({ mentee_id: submitted.id, starts_at: NOW, meeting_link: 'https://x.com', invited_at: NOW });
+  await rejects(stages.decide(m, { menteeIds: [shortlisted.id], outcome: 'accepted' }), 409, 'Only interviewed applicants can be accepted');
+  assert.deepEqual(await stages.decide(m, { menteeIds: [applied.id, shortlisted.id], outcome: 'not_accepted' }), { updated: 2, failed: [] });
+  assert.deepEqual(await stages.decide(m, { menteeIds: [submitted.id], outcome: 'accepted' }), { updated: 1, failed: [] });
   await submitted.reload();
   assert.equal(submitted.stage, 'accepted');
   assert.equal(submitted.application_status, 'pending', 'held until outcomes are sent');
@@ -83,26 +84,26 @@ test('decide: not accepted from any undecided stage; accepted only after documen
 
 test('a decision can change until its outcome is sent', async () => {
   const a = await applicant({ stage: 'accepted' });
-  assert.deepEqual(await stages.decide(m, { menteeIds: [a.id], outcome: 'not_accepted' }), { updated: 1 });
+  assert.deepEqual(await stages.decide(m, { menteeIds: [a.id], outcome: 'not_accepted' }), { updated: 1, failed: [] });
   await a.update({ outcome_notified_at: NOW });
   await rejects(stages.decide(m, { menteeIds: [a.id], outcome: 'accepted' }), 409, 'This outcome has already been sent');
 });
 
 test('move back', async () => {
   const s = await applicant({ stage: 'shortlisted', round2_token_hash: 'h' });
-  assert.deepEqual(await stages.moveBack(m, { menteeId: s.id }), { stage: 'applied' });
+  assert.deepEqual(await stages.moveBack(m, { menteeId: s.id }), { stage: 'applied', failed: [] });
   assert.equal((await m.Mentee.findByPk(s.id)).round2_token_hash, null);
 
   const d = await applicant({ stage: 'documents_submitted', round2_token_hash: 'h' });
-  assert.deepEqual(await stages.moveBack(m, { menteeId: d.id }), { stage: 'shortlisted' });
+  assert.deepEqual(await stages.moveBack(m, { menteeId: d.id }), { stage: 'shortlisted', failed: [] });
 
   const withDocs = await applicant({ stage: 'accepted', round2_token_hash: 'h' });
   await docs(withDocs);
-  assert.deepEqual(await stages.moveBack(m, { menteeId: withDocs.id }), { stage: 'documents_submitted' });
+  assert.deepEqual(await stages.moveBack(m, { menteeId: withDocs.id }), { stage: 'documents_submitted', failed: [] });
   const tokenOnly = await applicant({ stage: 'not_accepted', round2_token_hash: 'h' });
-  assert.deepEqual(await stages.moveBack(m, { menteeId: tokenOnly.id }), { stage: 'shortlisted' });
-  const neither = await applicant({ stage: 'not_accepted' });
-  assert.deepEqual(await stages.moveBack(m, { menteeId: neither.id }), { stage: 'applied' });
+  assert.deepEqual(await stages.moveBack(m, { menteeId: tokenOnly.id }), { stage: 'shortlisted', failed: [] });
+  const neither = await applicant({ stage: 'not_accepted', failed: [] });
+  assert.deepEqual(await stages.moveBack(m, { menteeId: neither.id }), { stage: 'applied', failed: [] });
 
   const sent = await applicant({ stage: 'accepted', outcome_notified_at: NOW });
   await rejects(stages.moveBack(m, { menteeId: sent.id }), 409, 'This outcome has already been sent');

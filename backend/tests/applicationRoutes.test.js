@@ -80,7 +80,8 @@ test('deadline, then shortlist: one email each with a working link; failures nam
 });
 
 test('decide, send outcomes', async () => {
-  const a = await applicant({ stage: 'documents_submitted' });
+  const a = await applicant({ stage: 'interview_scheduled' });
+  await m.Interview.create({ mentee_id: a.id, starts_at: new Date('2027-01-01T08:00:00Z'), meeting_link: 'https://x.com', invited_at: new Date('2026-12-20T08:00:00Z') });
   assert.equal((await app.request('POST', '/api/applications/decide', { token: admin(), body: { mentee_ids: [a.id], outcome: 'accepted' } })).status, 200);
   const out = await app.request('POST', '/api/applications/send-outcomes', { token: admin(), body: { cohort_id: c7.id } });
   assert.deepEqual(out.json.data, { sent: 1, failed: [], undecided: 0, remaining: 0 });
