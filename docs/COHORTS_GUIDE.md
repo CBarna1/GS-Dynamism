@@ -10,6 +10,28 @@ Everything happens on **Admin → Cohorts**. Mentees are grouped by cohort numbe
 
 Everyone who applies in that window joins that cohort automatically. Only one cohort can be open or scheduled at a time. While it's open you can **Edit dates** or **Close now**.
 
+## Round 2: CVs, personal statements and decisions
+
+Everything happens on **Admin → Applications**. Pick the cohort at the top.
+
+1. **Set the Round 2 deadline** (your local time) and click **Save**. Shortlisting isn't possible until it's set. Uploads close exactly at that time.
+2. **Applied** tab: tick the people you want and click **Shortlist & send upload links**. Each gets an email with a private link (no account needed) to upload a **CV** and a **personal statement**: PDF or Word, up to 5 MB each.
+3. **Shortlisted** tab: who has uploaded what. If someone lost their email, **Resend link** sends a new one (the old link stops working).
+4. When both documents are in, the person moves to **Documents in**. Click **CV ✓** or **PS ✓** to download them. Click a row to see their Round 1 answers.
+5. Decide: **Accept** (from Documents in) or **Not accepted** (from any tab). **Nobody is emailed yet.** You can change a decision, or use **Move back**, until the outcome is sent.
+6. When the cohort's application process is done, go to **Decided** and click **Send outcome emails**:
+   - Accepted people get the "set your password" email (link valid for 7 days) and become mentees with portal accounts. They then appear on the Mentees page.
+   - Everyone not accepted gets the rejection email, and is a priority if they apply to a later cohort.
+   - If an email fails, you'll see who it was. Click the button again to retry only those people.
+
+Emails go out 10 at a time, so a big batch takes a minute or two. Keep the page open until the blue "Sending…" box goes away. A yellow box means some emails failed: it names who.
+
+People with Round 2 documents can't be moved to another cohort. Deleting a mentee deletes their documents too. Open CVs only in Word or a PDF reader.
+
+Applicants going through Round 2 can't be approved or rejected on the Mentees page; that page is for official mentees and older records.
+
+Only admins can open the CVs and statements. They are deleted when the cohort is ended.
+
 ## Re-applicants (priority)
 
 If someone whose earlier application was **not accepted** (rejected) applies again with the same email, they're marked **Priority · re-applicant**. Someone whose earlier application is still pending, or who is already in the programme, is told they've already applied. Pending priority applicants are listed first on the Mentees page, and hovering the badge shows which cohort they applied to before. Use **Priority re-applicants only** to filter for them.
@@ -33,7 +55,7 @@ When a cohort has finished, click **End cohort**:
 What happens:
 
 - Mentees in that cohort are logged out and can't log in again.
-- Their names, emails, phone numbers, passwords and application answers are **erased permanently**. They appear as "Former mentee #id".
+- Their names, emails, phone numbers, passwords and application answers are **erased permanently**. Their Round 2 CVs and personal statements are deleted from the server. They appear as "Former mentee #id".
 - **Kept:** matches, messages, progress entries, their status and cohort, so mentors keep their read-only history and the cohort's numbers stay in reports.
 - The cohort's active matches are marked **completed**, so its mentors are free to be matched with the next cohort.
 - Closed accounts no longer appear on the Matches page.

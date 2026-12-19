@@ -7,6 +7,7 @@ const EXPORT_COLUMNS = [
   'Priority re-applicant', 'Previous application ID', 'Applied on', 'Email verified',
   'Background', 'Goals', 'Preferences', 'Mentor name', 'Mentor email', 'Matched on',
   'Match status', 'Progress entries', 'Messages sent by mentee', 'Anonymised on',
+  'Stage', 'CV submitted', 'Personal statement submitted',
 ];
 
 const isoDay = (date) => date.toISOString().slice(0, 10);
@@ -43,6 +44,14 @@ async function buildCohortExport(models, cohortId) {
   for (const match of matches) if (!latestMatch.has(match.mentee_id)) latestMatch.set(match.mentee_id, match);
 
   const progress = countBy(await ProgressEntry.findAll({ where: { mentee_id: { [Op.in]: ids } }, attributes: ['mentee_id'], raw: true }), 'mentee_id');
+  const STAGE_LABELS = {
+    applied: 'Applied', shortlisted: 'Shortlisted', documents_submitted: 'Documents submitted', accepted: 'Accepted', not_accepted: 'Not accepted',
+  };
+  const docKinds = new Map();
+  for (const d of await models.Round2Document.findAll({ where: { mentee_id: { [Op.in]: ids } }, attributes: ['mentee_id', 'kind'], raw: true })) {
+    if (!docKinds.has(d.mentee_id)) docKinds.set(d.mentee_id, new Set());
+    docKinds.get(d.mentee_id).add(d.kind);
+  }
   const sent = countBy(await Message.findAll({ where: { sender_role: 'mentee', sender_id: { [Op.in]: ids } }, attributes: ['sender_id'], raw: true }), 'sender_id');
 
   const rows = mentees.map((x) => {
@@ -72,6 +81,9 @@ async function buildCohortExport(models, cohortId) {
       progress.get(x.id) || 0,
       sent.get(x.id) || 0,
       x.anonymised_at ? new Date(x.anonymised_at) : null,
+      STAGE_LABELS[x.stage] || null,
+      Boolean(docKinds.get(x.id)?.has('cv')),
+      Boolean(docKinds.get(x.id)?.has('ps')),
     ];
   });
 

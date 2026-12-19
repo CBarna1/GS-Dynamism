@@ -25,6 +25,8 @@ import Graduation from './pages/Graduation';
 import Matches from './pages/Matches';
 import Mentees from './pages/Mentees';
 import Cohorts from './pages/Cohorts';
+import Applications from './pages/Applications';
+import Round2Upload from './pages/Round2Upload';
 import Mentors from './pages/Mentors';
 import Progress from './pages/Progress';
 import ContentManagement from './pages/ContentManagement';
@@ -113,6 +115,8 @@ function SiteRoutes({ pathname }: { pathname: string }) {
                        pathname.startsWith('/admin/change-password') ||
                        pathname.startsWith('/mentees') ||
                        pathname.startsWith('/cohorts') ||
+                       pathname.startsWith('/applications') ||
+                       pathname.startsWith('/round-2') ||
                        pathname.startsWith('/mentors') ||
                        pathname.startsWith('/matches') ||
                        pathname.startsWith('/progress') ||
@@ -138,6 +142,7 @@ function SiteRoutes({ pathname }: { pathname: string }) {
   <Route path="/blog" element={<PublicLayout><Blog /></PublicLayout>} />
   <Route path="/blog/:slug" element={<PublicLayout><BlogPost /></PublicLayout>} />
   <Route path="/apply" element={<PublicLayout><ApplyPage /></PublicLayout>} />
+  <Route path="/round-2/:token" element={<Round2Upload />} />
   <Route path="/mentor-apply" element={<PublicLayout><MentorApply /></PublicLayout>} />
   <Route path="/contact" element={<PublicLayout><Contact /></PublicLayout>} />
   <Route path="/graduation" element={<PublicLayout><Graduation /></PublicLayout>} />
@@ -153,6 +158,11 @@ function SiteRoutes({ pathname }: { pathname: string }) {
         <Route path="/dashboard" element={
           <ProtectedRoute requiredRole="admin">
             <AdminLayout><Dashboard /></AdminLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/applications" element={
+          <ProtectedRoute requiredRole="admin">
+            <AdminLayout><Applications /></AdminLayout>
           </ProtectedRoute>
         } />
         <Route path="/cohorts" element={

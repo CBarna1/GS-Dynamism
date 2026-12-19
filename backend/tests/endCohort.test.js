@@ -141,3 +141,50 @@ test('an ended cohort with no mentees can be reopened; one with mentees cannot',
   await rejects(reopenCohort(m, c6.id), 409, 'Only an ended cohort with no mentees can be reopened');
   await rejects(reopenCohort(m, c7.id), 409, 'Only an ended cohort with no mentees can be reopened');
 });
+
+test('ending a cohort deletes its Round 2 files and links, keeps stages', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'end-round2-'));
+  process.env.ROUND2_DIR = dir;
+  try {
+    await jane.update({ stage: 'accepted', round2_token_hash: 'h'.repeat(64) });
+    fs.mkdirSync(path.join(dir, '6'), { recursive: true });
+    fs.mkdirSync(path.join(dir, '7'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '6', 'jane-cv.pdf'), '%PDF');
+    fs.writeFileSync(path.join(dir, '7', 'olive-cv.pdf'), '%PDF');
+    await m.Round2Document.create({ mentee_id: jane.id, kind: 'cv', stored_name: 'jane-cv.pdf', original_name: 'cv.pdf', mime: 'application/pdf', size: 4 });
+    await m.Round2Document.create({ mentee_id: other.id, kind: 'cv', stored_name: 'olive-cv.pdf', original_name: 'cv.pdf', mime: 'application/pdf', size: 4 });
+
+    await endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 1 }, NOW);
+
+    assert.equal(fs.existsSync(path.join(dir, '6', 'jane-cv.pdf')), false);
+    assert.equal(await m.Round2Document.count({ where: { mentee_id: jane.id } }), 0);
+    await jane.reload();
+    assert.equal(jane.round2_token_hash, null);
+    assert.equal(jane.stage, 'accepted');
+    assert.equal(fs.existsSync(path.join(dir, '7', 'olive-cv.pdf')), true, 'other cohorts untouched');
+    assert.equal(await m.Round2Document.count({ where: { mentee_id: other.id } }), 1);
+  } finally {
+    delete process.env.ROUND2_DIR;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fix: ending a cohort removes its whole Round 2 folder, including files no row points to', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'end-orphans-'));
+  process.env.ROUND2_DIR = dir;
+  try {
+    fs.mkdirSync(path.join(dir, '6'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '6', 'orphan-from-deleted-mentee.pdf'), '%PDF');
+    await endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 1 }, NOW);
+    assert.equal(fs.existsSync(path.join(dir, '6')), false);
+  } finally {
+    delete process.env.ROUND2_DIR;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

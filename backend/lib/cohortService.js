@@ -106,7 +106,19 @@ async function currentIntake(models, now = new Date()) {
   return { state: cohortStatus(cohort, now), cohort };
 }
 
+/** Round 2 uploads are accepted while now < deadline; null clears it. */
+async function setRound2Deadline(models, cohortId, deadline) {
+  const cohort = await findCohort(models, cohortId);
+  if (deadline !== null && (!(deadline instanceof Date) || isNaN(deadline.getTime()))) {
+    throw new CohortError(400, 'Choose a valid deadline');
+  }
+  if (cohort.ended_at) throw new CohortError(409, `Cohort ${cohort.number} has ended`);
+  await cohort.update({ round2_deadline: deadline });
+  return { round2_deadline: deadline };
+}
+
 module.exports = {
+  setRound2Deadline,
   CohortError,
   listCohorts,
   openApplications,

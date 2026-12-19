@@ -41,3 +41,57 @@ test('editing a mentee: cohort rules apply, protected fields ignored, closed acc
   const locked = await app.request('PUT', `/api/mentees/${gone.id}`, { token: admin(), body: { first_name: 'Back' } });
   assert.equal(locked.status, 409);
 });
+
+test('applicants in Round 2 are managed on the Applications page only', async () => {
+  const emailService = require('../services/emailService');
+  const c7 = await m.Cohort.create({ number: 7 });
+  const staged = await m.Mentee.create({ first_name: 'Stage', last_name: 'D', email: 'staged@x.com', application_status: 'pending', stage: 'shortlisted', cohort_id: c7.id });
+  const notified = await m.Mentee.create({ first_name: 'Done', last_name: 'D', email: 'done@x.com', application_status: 'approved', stage: 'accepted', outcome_notified_at: new Date(), cohort_id: c7.id });
+  const list = await app.request('GET', '/api/mentees', { token: admin() });
+  const ids = list.json.data.map((x) => x.id);
+  assert.ok(!ids.includes(staged.id));
+  assert.ok(ids.includes(notified.id));
+  const refused = await app.request('PUT', `/api/mentees/${staged.id}`, { token: admin(), body: { application_status: 'approved' } });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.json.message, 'Use the Applications page for this applicant');
+
+  // Older records still use this page, and email failures are reported
+  const original = emailService.sendWelcomeEmail;
+  emailService.sendWelcomeEmail = async () => ({ success: false, error: 'SMTP down' });
+  try {
+    const old = await m.Mentee.create({ first_name: 'Old', last_name: 'R', email: 'old@x.com', application_status: 'pending' });
+    const res = await app.request('PUT', `/api/mentees/${old.id}`, { token: admin(), body: { application_status: 'approved' } });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.email_warning, 'The email to Old R could not be sent: SMTP down');
+    assert.equal((await m.Mentee.findByPk(old.id)).application_status, 'approved');
+  } finally {
+    emailService.sendWelcomeEmail = original;
+  }
+});
+
+test('fix: deleting a mentee deletes their Round 2 documents; moving cohorts is refused once documents exist', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'del-round2-'));
+  process.env.ROUND2_DIR = dir;
+  try {
+    const c9 = await m.Cohort.create({ number: 9 });
+    const c10 = await m.Cohort.create({ number: 10 });
+    const x = await m.Mentee.create({ first_name: 'Del', last_name: 'X', email: 'del@x.com', application_status: 'rejected', stage: 'not_accepted', outcome_notified_at: new Date(), cohort_id: c9.id });
+    fs.mkdirSync(path.join(dir, '9'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '9', 'del-cv.pdf'), '%PDF');
+    await m.Round2Document.create({ mentee_id: x.id, kind: 'cv', stored_name: 'del-cv.pdf', original_name: 'cv.pdf', mime: 'application/pdf', size: 4 });
+
+    const move = await app.request('PUT', '/api/mentees/cohort', { token: admin(), body: { mentee_ids: [x.id], cohort_id: c10.id } });
+    assert.equal(move.status, 409);
+    assert.equal(move.json.message, 'Del X has Round 2 documents in Cohort 9 and cannot change cohort');
+
+    assert.equal((await app.request('DELETE', `/api/mentees/${x.id}`, { token: admin() })).status, 200);
+    assert.equal(fs.existsSync(path.join(dir, '9', 'del-cv.pdf')), false);
+    assert.equal(await m.Round2Document.count({ where: { mentee_id: x.id } }), 0);
+  } finally {
+    delete process.env.ROUND2_DIR;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -5,14 +5,21 @@
  * Both runs are idempotent and quick when there is nothing to do.
  */
 const { migrateCohorts } = require('../scripts/migrateCohorts');
+const { migrateRound2 } = require('../scripts/migrateRound2');
 
 async function prepareDatabase(models, log = console.log) {
   const { sequelize } = models;
   const tables = (await sequelize.getQueryInterface().showAllTables())
     .map((t) => (typeof t === 'string' ? t : t.tableName).toLowerCase());
-  if (tables.includes('mentees')) await migrateCohorts({ sequelize, models, log });
+  if (tables.includes('mentees')) {
+    // Round 2 columns first: the cohorts migration reads cohorts through the current model
+    await migrateRound2({ sequelize, models, log });
+    await migrateCohorts({ sequelize, models, log });
+    await migrateRound2({ sequelize, models, log });
+  }
   await sequelize.sync({ alter: false });
   await migrateCohorts({ sequelize, models, log });
+  await migrateRound2({ sequelize, models, log });
 }
 
 module.exports = { prepareDatabase };

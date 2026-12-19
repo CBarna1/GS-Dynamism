@@ -5,6 +5,9 @@ const { getPortalUrl } = require('../config/hosts');
 
 // Create email transporter
 const transporter = nodemailer.createTransport({
+  // One kept-open connection: bulk sends (shortlist, outcomes) don't reconnect per email
+  pool: true,
+  maxConnections: 2,
   host: process.env.EMAIL_HOST || 'mail.guidingstarszm.com',
   port: 587,
   secure: false,
@@ -72,7 +75,7 @@ const sendWelcomeEmail = async (menteeEmail, menteeName, activationToken) => {
             <div style="text-align: center;">
               <a href="${activationLink}" class="button">Set My Password</a>
             </div>
-            <p><strong>This activation link will expire in 24 hours.</strong></p>
+            <p><strong>This activation link will expire in 7 days.</strong></p>
             <p>Once you set your password, you will be able to:</p>
             <ul>
               <li>✓ Access your mentee dashboard</li>
@@ -155,6 +158,36 @@ const sendRejectionEmail = async (menteeEmail, menteeName) => {
     return { success: false, error: error.message };
   }
 };
+
+/** "Monday 1 February 2027, 23:59 (Zambia time)" */
+const formatZambiaTime = (date) => `${new Date(date).toLocaleString('en-GB', {
+  timeZone: 'Africa/Lusaka', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+})} (Zambia time)`;
+
+/** Round 2 invitation: private link to upload a CV and personal statement before the deadline. */
+const sendShortlistEmail = async (email, firstName, link, deadline) => sendEmail(
+  email,
+  'Guiding Stars – you have been shortlisted: upload your CV and personal statement',
+  `
+  <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
+    <div style="background-color: #666565; color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0;">
+      <img src="https://guidingstarszm.com/img/HORIZONTAL.png" alt="Guiding Stars" width="200" style="width:200px;max-width:100%;height:auto;margin:0 auto 10px;display:block;">
+      <h1 style="margin: 0;">You've been shortlisted</h1>
+    </div>
+    <div style="background-color: white; padding: 30px; border-radius: 0 0 8px 8px;">
+      <p>Dear ${escapeHtml(firstName)},</p>
+      <p>Thank you for your interest in the Guiding Stars Mentorship Programme. We are pleased to tell you that you have been <strong>shortlisted for Round 2</strong>.</p>
+      <p>Please upload your <strong>CV</strong> and a <strong>personal statement</strong> (PDF or Word, up to 5 MB each) using your private link:</p>
+      <div style="text-align: center;">
+        <a href="${link}" style="display: inline-block; padding: 15px 30px; background: linear-gradient(135deg, #FF9148, #E8722E); color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; font-weight: bold;">Upload my documents</a>
+      </div>
+      <p><strong>Deadline: ${formatZambiaTime(deadline)}.</strong> Only applicants who submit both documents on time will be considered for an interview.</p>
+      <p>This link is personal to you; please don't share it. You can replace a file as many times as you like before the deadline.</p>
+      <p>Best regards,<br><strong>The Guiding Stars Team</strong></p>
+    </div>
+  </div>
+  `,
+);
 
 // Generic send email
 const sendEmail = async (to, subject, htmlBody) => {
@@ -300,6 +333,8 @@ const sendPasswordResetEmail = async (email, name, resetLink) => sendEmail(
 );
 
 module.exports = {
+  sendShortlistEmail,
+  formatZambiaTime,
   sendPasswordResetEmail,
   sendWelcomeEmail,
   sendRejectionEmail,

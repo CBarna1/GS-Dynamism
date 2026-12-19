@@ -24,6 +24,10 @@ const Mentee = sequelize.define('Mentee', {
   email_hash: { type: DataTypes.STRING(64), allowNull: true },
   priority: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   previous_application_id: { type: DataTypes.INTEGER, allowNull: true },
+  // Round 2: applied | shortlisted | documents_submitted | accepted | not_accepted (null = before Round 2 existed)
+  stage: { type: DataTypes.STRING(32), allowNull: true },
+  round2_token_hash: { type: DataTypes.STRING(64), allowNull: true },
+  outcome_notified_at: { type: DataTypes.DATE, allowNull: true },
 }, {
   tableName: 'mentees',
   indexes: [{ fields: ['email_hash'] }],
@@ -35,6 +39,7 @@ Mentee.associate = (models) => {
   Mentee.hasMany(models.Match, { foreignKey: 'mentee_id', as: 'Matches' });
   Mentee.hasMany(models.ProgressEntry, { foreignKey: 'mentee_id', as: 'ProgressEntries' });
   Mentee.belongsTo(models.Cohort, { foreignKey: 'cohort_id', as: 'Cohort', constraints: false });
+  Mentee.hasMany(models.Round2Document, { foreignKey: 'mentee_id', as: 'Documents', constraints: false });
 };
 
 module.exports = Mentee;

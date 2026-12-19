@@ -54,6 +54,11 @@ router.put('/:id/dates', admin, handle((req) =>
 
 router.post('/:id/close-now', admin, handle((req) => svc.closeNow(models, req.params.id)));
 
+router.put('/:id/round2-deadline', admin, handle((req) => {
+  const raw = req.body?.deadline;
+  return svc.setRound2Deadline(models, req.params.id, raw === null || raw === '' ? null : new Date(raw));
+}));
+
 router.post('/:id/reopen', admin, handle((req) => reopenCohort(models, req.params.id)));
 
 router.get('/:id/summary', admin, handle((req) => cohortSummary(models, req.params.id)));
