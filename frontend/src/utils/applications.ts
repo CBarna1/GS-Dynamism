@@ -125,3 +125,36 @@ export function validateMeetingLink(link: string): string | null {
     return MEETING_LINK_MESSAGE;
   }
 }
+
+/** Splits ids into request-sized batches. */
+export function inBatches<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+type Named = { id: number; first_name: string; last_name: string };
+
+/**
+ * Schedules applicants one by one; stops at the first refusal so the admin can fix it.
+ * Returns what was saved, emails that failed, the refusal (if any) and the rows still to do.
+ */
+export async function scheduleAll<T extends Named>(
+  rows: T[],
+  post: (id: number) => Promise<{ failed: Array<{ name: string }> }>,
+  onStep: (index: number) => void = () => {},
+): Promise<{ scheduled: number; failed: Array<{ name: string }>; stopped: string | null; remaining: T[] }> {
+  let scheduled = 0;
+  const failed: Array<{ name: string }> = [];
+  for (const [i, row] of rows.entries()) {
+    onStep(i);
+    try {
+      failed.push(...(await post(row.id)).failed);
+      scheduled += 1;
+    } catch (err) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Could not schedule.';
+      return { scheduled, failed, stopped: `${row.first_name} ${row.last_name}: ${message}`, remaining: rows.slice(i) };
+    }
+  }
+  return { scheduled, failed, stopped: null, remaining: [] };
+}

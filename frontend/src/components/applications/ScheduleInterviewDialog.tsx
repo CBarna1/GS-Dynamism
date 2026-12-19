@@ -1,25 +1,27 @@
 import { useState } from 'react';
 import api from '../../services/api';
 import {
-  isoToZambiaInput, validateMeetingLink, zambiaInputToIso, type ApplicationRow, type Panelist,
+  isoToZambiaInput, scheduleAll, validateMeetingLink, zambiaInputToIso, type ApplicationRow, type Panelist,
 } from '../../utils/applications';
 import Modal from '../cohorts/Modal';
-import { errorMessage, inputClass, primaryButton, primaryStyle, secondaryButton } from '../cohorts/ui';
+import { inputClass, primaryButton, primaryStyle, secondaryButton } from '../cohorts/ui';
 
 interface Props {
   rows: ApplicationRow[];
   panelists: Panelist[];
   onClose: () => void;
   onManagePanelists: () => void;
-  /** Called after saving: the message to show and who could not be emailed. */
-  onDone: (scheduled: number, failed: Array<{ name: string }>) => void;
+  /** After some were saved: the page shows the result and refreshes; `finished` closes the dialog. */
+  onDone: (scheduled: number, failed: Array<{ name: string }>, finished: boolean) => void;
 }
 
 /**
  * Schedule (or edit) interviews: each applicant gets their own time (Zambia time);
  * the meeting link, length and panel are shared. Saves one applicant per request.
  */
-export default function ScheduleInterviewDialog({ rows, panelists, onClose, onManagePanelists, onDone }: Props) {
+export default function ScheduleInterviewDialog({ rows: initialRows, panelists, onClose, onManagePanelists, onDone }: Props) {
+  // Applicants still to schedule (saved ones drop out if a later one is refused)
+  const [rows, setRows] = useState(initialRows);
   const first = rows[0]?.interview && !rows[0].interview.cancelled_at ? rows[0].interview : null;
   const editing = rows.length === 1 && first !== null;
   const [times, setTimes] = useState<Record<number, string>>(
@@ -27,9 +29,11 @@ export default function ScheduleInterviewDialog({ rows, panelists, onClose, onMa
   );
   const [link, setLink] = useState(first?.meeting_link ?? '');
   const [minutes, setMinutes] = useState(first?.duration_minutes ?? 45);
-  const [panel, setPanel] = useState<Set<number>>(
-    () => new Set(first ? first.panelists.map((p) => p.id).filter((id) => panelists.some((p) => p.id === id)) : []),
-  );
+  const [panel, setPanel] = useState<Set<number>>(() => new Set(first ? first.panelists.map((p) => p.id) : []));
+  // Panelists removed from the list stay on interviews they were already on
+  const removedOnPanel = (first?.panelists ?? []).filter((p) => !panelists.some((a) => a.id === p.id));
+  const choosable = [...panelists, ...removedOnPanel];
+  const chosen = [...panel].filter((id) => choosable.some((p) => p.id === id));
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
 
@@ -38,35 +42,30 @@ export default function ScheduleInterviewDialog({ rows, panelists, onClose, onMa
     const linkProblem = validateMeetingLink(link);
     if (linkProblem) return linkProblem;
     if (!(minutes >= 15 && minutes <= 180)) return 'Interview length must be 15 to 180 minutes';
-    if (panel.size === 0) return 'Choose at least one panelist';
+    if (chosen.length === 0) return 'Choose at least one panelist';
     return null;
   })();
 
   const save = async () => {
     setError('');
-    let scheduled = 0;
-    const failed: Array<{ name: string }> = [];
-    for (const [i, row] of rows.entries()) {
-      setProgress(`Scheduling ${i + 1} of ${rows.length}…`);
-      try {
-        const res = await api.post(`/applications/${row.id}/interview`, {
-          starts_at: zambiaInputToIso(times[row.id]),
-          duration_minutes: minutes,
-          meeting_link: link.trim(),
-          panelist_ids: [...panel],
-        });
-        scheduled += 1;
-        failed.push(...res.data.data.failed);
-      } catch (err) {
-        // Stop at the first refusal so the admin can fix it; earlier ones are saved
-        setProgress('');
-        setError(`${row.first_name} ${row.last_name}: ${errorMessage(err, 'Could not schedule.')}${scheduled ? ` (${scheduled} already scheduled)` : ''}`);
-        if (scheduled) onDone(scheduled, failed);
-        return;
-      }
-    }
+    const out = await scheduleAll(rows, async (id) => {
+      const res = await api.post(`/applications/${id}/interview`, {
+        starts_at: zambiaInputToIso(times[id]),
+        duration_minutes: minutes,
+        meeting_link: link.trim(),
+        panelist_ids: chosen,
+      });
+      return res.data.data;
+    }, (i) => setProgress(`Scheduling ${i + 1} of ${rows.length}…`));
     setProgress('');
-    onDone(scheduled, failed);
+    if (out.stopped) {
+      // Keep the dialog open on the refused applicant and those after it
+      setError(`${out.stopped}${out.scheduled ? ` (${out.scheduled} before them were scheduled)` : ''}`);
+      setRows(out.remaining);
+      if (out.scheduled) onDone(out.scheduled, out.failed, false);
+      return;
+    }
+    onDone(out.scheduled, out.failed, true);
   };
 
   const togglePanelist = (id: number) => setPanel((prev) => {
@@ -110,10 +109,10 @@ export default function ScheduleInterviewDialog({ rows, panelists, onClose, onMa
           </div>
           {panelists.length === 0 && <p className="text-gray-500">Add panelists first.</p>}
           <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-            {panelists.map((p) => (
+            {choosable.map((p) => (
               <label key={p.id} className="flex items-center gap-2">
                 <input type="checkbox" checked={panel.has(p.id)} onChange={() => togglePanelist(p.id)} />
-                <span className="truncate">{p.name}</span>
+                <span className="truncate">{p.name}{removedOnPanel.includes(p) ? ' (removed from list)' : ''}</span>
               </label>
             ))}
           </div>

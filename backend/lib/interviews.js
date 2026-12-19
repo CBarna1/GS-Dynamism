@@ -63,11 +63,14 @@ async function scheduleInterview(models, { menteeId, startsAt, minutes = 45, mee
   const link = checkLink(meetingLink);
   const length = Number(minutes);
   if (!Number.isInteger(length) || length < 15 || length > 180) throw new CohortError(400, 'Interview length must be 15 to 180 minutes');
+  const existing = await loadInterview(models, mentee.id);
+  // Active panelists, plus anyone already on this panel (removed from the list but kept on their interviews)
+  const current = new Set((existing?.Panel || []).map((p) => p.id));
   const ids = [...new Set((Array.isArray(panelistIds) ? panelistIds : []).map(Number))];
-  const panel = ids.length ? await models.Panelist.findAll({ where: { id: { [Op.in]: ids }, removed_at: null } }) : [];
+  const found = ids.length ? await models.Panelist.findAll({ where: { id: { [Op.in]: ids } } }) : [];
+  const panel = found.filter((p) => !p.removed_at || current.has(p.id));
   if (!ids.length || panel.length !== ids.length) throw new CohortError(400, 'Choose at least one panelist');
 
-  const existing = await loadInterview(models, mentee.id);
   let recipients;
   let interview;
   await models.sequelize.transaction(async (transaction) => {

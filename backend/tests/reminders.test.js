@@ -101,3 +101,8 @@ test('the job runs repeatedly and stops', async () => {
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(calls, seen);
 });
+
+test('fix: accepted before the interview still gets reminders', async () => {
+  await mentee.update({ stage: 'accepted' });
+  assert.equal((await run(at(-24 * H + MIN))).sent, 2);
+});

@@ -147,3 +147,11 @@ test('panelists CRUD and scheduling an interview through the API', async () => {
   assert.equal((await app.request('DELETE', `/api/applications/panelists/${id}`, { token: admin() })).status, 200);
   assert.deepEqual((await app.request('GET', '/api/applications/panelists', { token: admin() })).json.data, []);
 });
+
+test('fix: decide takes at most 10 applicants per request (it can email panels)', async () => {
+  const ids = [];
+  for (let i = 0; i < 11; i += 1) ids.push((await applicant()).id);
+  const res = await app.request('POST', '/api/applications/decide', { token: admin(), body: { mentee_ids: ids, outcome: 'not_accepted' } });
+  assert.equal(res.status, 400);
+  assert.equal(res.json.message, 'Select at most 10 applicants at a time');
+});

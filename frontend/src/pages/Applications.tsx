@@ -3,7 +3,7 @@ import api from '../services/api';
 import { downloadFile } from '../utils/download';
 import { isoToLocalInput, localInputToIso, type CohortRow } from '../utils/cohorts';
 import {
-  EMAIL_BATCH, TABS, failureMessage, formatZambiaTime, noticeTone, rowsForTab, stageLabel,
+  EMAIL_BATCH, TABS, failureMessage, formatZambiaTime, inBatches, noticeTone, rowsForTab, stageLabel,
   type ApplicationRow, type Panelist, type Stage, type TabKey,
 } from '../utils/applications';
 import ScheduleInterviewDialog from '../components/applications/ScheduleInterviewDialog';
@@ -34,7 +34,8 @@ export default function Applications() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [expanded, setExpanded] = useState<number | null>(null);
   const [panelists, setPanelists] = useState<Panelist[]>([]);
-  const [scheduling, setScheduling] = useState(false);
+  // Applicants in the open schedule dialog (a snapshot: reloading the list doesn't change it)
+  const [scheduling, setScheduling] = useState<ApplicationRow[] | null>(null);
   const [managingPanel, setManagingPanel] = useState(false);
 
   const loadPanelists = useCallback(async () => {
@@ -130,11 +131,19 @@ export default function Applications() {
   });
 
   const decide = (outcome: 'accepted' | 'not_accepted') => run(async () => {
-    const res = await api.post('/applications/decide', { mentee_ids: ids, outcome });
-    const { updated, failed } = res.data.data;
+    // Batches: Not accepted can email panels (cancellations)
+    let updated = 0;
+    const failed: Array<{ name: string }> = [];
+    const batches = inBatches(ids, EMAIL_BATCH);
+    for (const [i, batch] of batches.entries()) {
+      if (batches.length > 1) setProgress(`Saving ${Math.min((i + 1) * EMAIL_BATCH, ids.length)} of ${ids.length}…`);
+      const res = await api.post('/applications/decide', { mentee_ids: batch, outcome });
+      updated += res.data.data.updated;
+      failed.push(...res.data.data.failed);
+    }
     const text = `${updated} marked ${outcome === 'accepted' ? 'Accepted' : 'Not accepted'}. Applicants are not emailed until you send outcome emails.`;
     // Not accepted before an interview cancels it for the panel; name any panelist the email missed
-    return { text: failed.length ? `${text} The cancellation to ${failed.map((f: { name: string }) => f.name).join(', ')} could not be sent.` : text, failed };
+    return { text: failed.length ? `${text} The cancellation to ${failed.map((f) => f.name).join(', ')} could not be sent.` : text, failed };
   });
 
   const unsent = data ? data.rows.filter((r) => (r.stage === 'accepted' || r.stage === 'not_accepted') && !r.outcome_notified_at).length : 0;
@@ -191,7 +200,7 @@ export default function Applications() {
       case 'documents':
         return (
           <>
-            <button type="button" className={primaryButton} style={primaryStyle} disabled={none} onClick={() => setScheduling(true)}>Schedule interview</button>
+            <button type="button" className={primaryButton} style={primaryStyle} disabled={none} onClick={() => setScheduling(data ? data.rows.filter((r) => selected.has(r.id)) : null)}>Schedule interview</button>
             {notAccepted}
           </>
         );
@@ -199,7 +208,7 @@ export default function Applications() {
         return (
           <>
             <button type="button" className={secondaryButton} disabled={busy || ids.length !== 1} title="Select one applicant"
-              onClick={() => setScheduling(true)}>
+              onClick={() => setScheduling(data ? data.rows.filter((r) => selected.has(r.id)) : null)}>
               Edit interview
             </button>
             <button type="button" className={primaryButton} style={primaryStyle} disabled={none} onClick={() => decide('accepted')}>Accept</button>
@@ -356,18 +365,20 @@ export default function Applications() {
         )}
       </div>
 
-      {scheduling && data && (
+      {scheduling && (
         <ScheduleInterviewDialog
-          rows={data.rows.filter((r) => selected.has(r.id))}
+          rows={scheduling}
           panelists={panelists}
-          onClose={() => setScheduling(false)}
+          onClose={() => setScheduling(null)}
           onManagePanelists={() => setManagingPanel(true)}
-          onDone={(scheduled, failed) => {
-            setScheduling(false);
-            const text = failureMessage(failed, `${scheduled} interview${scheduled === 1 ? '' : 's'} saved; invitations sent.`);
-            setNotice(text);
-            setTone(noticeTone(failed));
-            setTab('interview');
+          onDone={(scheduled, failed, finished) => {
+            const text = failureMessage(failed, `${scheduled} interview${scheduled === 1 ? '' : 's'} saved; emails sent.`);
+            setNotice(finished ? text : `${text} Some are not scheduled yet: see the dialog.`);
+            setTone(finished ? noticeTone(failed) : 'warning');
+            if (finished) {
+              setScheduling(null);
+              setTab('interview');
+            }
             load();
           }}
         />

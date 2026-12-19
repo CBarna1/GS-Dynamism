@@ -76,7 +76,7 @@ router.post('/resend-link', admin, handle(async (req) =>
   emailLinks(await stages.shortlist(models, { menteeIds: batchOf(req.body?.mentee_ids), regenerate: true }))));
 
 router.post('/decide', admin, handle((req) =>
-  stages.decide(models, { menteeIds: req.body?.mentee_ids, outcome: req.body?.outcome })));
+  stages.decide(models, { menteeIds: batchOf(req.body?.mentee_ids), outcome: req.body?.outcome })));
 
 router.post('/send-outcomes', admin, handle(async (req) => {
   const cohort = await findCohort(models, req.body?.cohort_id);

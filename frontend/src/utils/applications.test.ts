@@ -71,3 +71,27 @@ describe('interviews', () => {
     expect(validateMeetingLink('')).toBe(msg);
   });
 });
+
+describe('fix: bulk scheduling and batches', () => {
+  test('scheduleAll stops at a refusal, keeps what was saved, returns the rest', async () => {
+    const { scheduleAll } = await import('./applications');
+    const rows = [{ id: 1, first_name: 'A', last_name: 'One' }, { id: 2, first_name: 'B', last_name: 'Two' }, { id: 3, first_name: 'C', last_name: 'Three' }];
+    const post = async (id: number) => {
+      if (id === 2) throw Object.assign(new Error('x'), { response: { data: { message: 'Choose a time in the future' } } });
+      return { failed: id === 1 ? [{ name: 'Pat' }] : [] };
+    };
+    const out = await scheduleAll(rows, post);
+    expect(out.scheduled).toBe(1);
+    expect(out.failed).toEqual([{ name: 'Pat' }]);
+    expect(out.stopped).toBe('B Two: Choose a time in the future');
+    expect(out.remaining.map((r) => r.id)).toEqual([2, 3]);
+    const all = await scheduleAll([rows[0], rows[2]], post);
+    expect(all.stopped).toBeNull();
+    expect(all.remaining).toEqual([]);
+  });
+  test('inBatches', async () => {
+    const { inBatches } = await import('./applications');
+    expect(inBatches([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(inBatches([], 10)).toEqual([]);
+  });
+});

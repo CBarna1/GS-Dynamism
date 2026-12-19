@@ -180,3 +180,17 @@ test('move back from Interview cancels it, applicant told; rescheduling re-invit
   await stages.decide(m, { menteeIds: [a.id], outcome: 'accepted' }, NOW, { send });
   assert.equal((await stages.moveBack(m, { menteeId: a.id }, NOW, { send })).stage, 'interview_scheduled');
 });
+
+test('fix: editing keeps a panelist who was removed from the list (no surprise cancellation)', async () => {
+  const a = await applicant();
+  await schedule(a);
+  await panelists.removePanelist(m, pB.id);
+  sent = [];
+  const out = await schedule(a, { startsAt: new Date('2027-02-03T09:00:00Z') });
+  assert.deepEqual(out.failed, []);
+  const bob = sent.find((s) => s.to === 'bob@gs.org');
+  assert.equal(bob.method, 'REQUEST');
+  assert.match(bob.subject, /changed/i);
+  // still cannot be added to a new interview
+  await rejects(schedule(await applicant(), { panelistIds: [pB.id] }), 400, 'Choose at least one panelist');
+});

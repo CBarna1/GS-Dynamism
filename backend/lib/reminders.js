@@ -2,7 +2,7 @@
  * Interview reminders, 24 hours and 1 hour before. Every run reads what is due from the
  * database and records each reminder only after it was sent, so restarts and deploys
  * neither repeat nor lose reminders. A reminder whose window has passed (server down)
- * is skipped rather than sent late.
+ * is skipped rather than sent late. Applicants accepted before their interview still get reminders.
  */
 const { Op } = require('sequelize');
 const emailService = require('../services/emailService');
@@ -20,7 +20,7 @@ async function runReminders(models, now = new Date(), { send } = {}) {
   const interviews = await models.Interview.findAll({
     where: { cancelled_at: null, starts_at: { [Op.gt]: now, [Op.lte]: new Date(now.getTime() + 24 * H) } },
     include: [
-      { model: models.Mentee, as: 'Mentee', where: { stage: 'interview_scheduled', anonymised_at: null } },
+      { model: models.Mentee, as: 'Mentee', where: { stage: { [Op.in]: ['interview_scheduled', 'accepted'] }, anonymised_at: null } },
       { model: models.Panelist, as: 'Panel', through: { attributes: [] } },
     ],
   });
