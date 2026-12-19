@@ -6,16 +6,18 @@ const rows = [
   { id: 2, stage: 'shortlisted' as const },
   { id: 3, stage: 'documents_submitted' as const },
   { id: 4, stage: 'accepted' as const },
+  { id: 6, stage: 'interview_scheduled' as const },
   { id: 5, stage: 'not_accepted' as const },
 ];
 
 describe('tabs', () => {
   test('each stage belongs to exactly one tab', () => {
-    expect(TABS.map((t) => t.label)).toEqual(['Applied', 'Shortlisted', 'Documents in', 'Decided']);
+    expect(TABS.map((t) => t.label)).toEqual(['Applied', 'Shortlisted', 'Documents in', 'Interview', 'Decided']);
     expect(rowsForTab(rows, 'applied').map((r) => r.id)).toEqual([1]);
     expect(rowsForTab(rows, 'shortlisted').map((r) => r.id)).toEqual([2]);
     expect(rowsForTab(rows, 'documents').map((r) => r.id)).toEqual([3]);
     expect(rowsForTab(rows, 'decided').map((r) => r.id)).toEqual([4, 5]);
+    expect(rowsForTab(rows, 'interview').map((r) => r.id)).toEqual([6]);
   });
   test('labels', () => {
     expect(stageLabel('documents_submitted')).toBe('Documents submitted');
@@ -48,5 +50,24 @@ describe('fix: failures are shown as warnings', () => {
     const { noticeTone } = await import('./applications');
     expect(noticeTone([])).toBe('success');
     expect(noticeTone([{ name: 'A B' }])).toBe('warning');
+  });
+});
+
+describe('interviews', () => {
+  test('Zambia time input ↔ UTC, independent of the browser time zone', async () => {
+    const { zambiaInputToIso, isoToZambiaInput } = await import('./applications');
+    expect(zambiaInputToIso('2027-02-01T10:00')).toBe('2027-02-01T08:00:00.000Z');
+    expect(isoToZambiaInput('2027-02-01T08:00:00.000Z')).toBe('2027-02-01T10:00');
+    expect(zambiaInputToIso('2027-02-01T01:00')).toBe('2027-01-31T23:00:00.000Z');
+    expect(isoToZambiaInput('2027-01-31T23:00:00.000Z')).toBe('2027-02-01T01:00');
+    expect(zambiaInputToIso('')).toBe('');
+  });
+  test('meeting link', async () => {
+    const { validateMeetingLink } = await import('./applications');
+    const msg = 'Enter the meeting link starting with https://';
+    expect(validateMeetingLink('https://meet.google.com/abc')).toBeNull();
+    expect(validateMeetingLink('http://x')).toBe(msg);
+    expect(validateMeetingLink('javascript:alert(1)')).toBe(msg);
+    expect(validateMeetingLink('')).toBe(msg);
   });
 });

@@ -4,8 +4,10 @@ import { downloadFile } from '../utils/download';
 import { isoToLocalInput, localInputToIso, type CohortRow } from '../utils/cohorts';
 import {
   EMAIL_BATCH, TABS, failureMessage, formatZambiaTime, noticeTone, rowsForTab, stageLabel,
-  type ApplicationRow, type Stage, type TabKey,
+  type ApplicationRow, type Panelist, type Stage, type TabKey,
 } from '../utils/applications';
+import ScheduleInterviewDialog from '../components/applications/ScheduleInterviewDialog';
+import PanelistsDialog from '../components/applications/PanelistsDialog';
 import { errorMessage, inputClass, primaryButton, primaryStyle, secondaryButton } from '../components/cohorts/ui';
 
 interface ApplicationsData {
@@ -18,6 +20,7 @@ const stageColours: Record<Stage, string> = {
   applied: 'bg-gray-100 text-gray-700',
   shortlisted: 'bg-blue-100 text-blue-800',
   documents_submitted: 'bg-orange-100 text-orange-800',
+  interview_scheduled: 'bg-purple-100 text-purple-800',
   accepted: 'bg-green-100 text-green-800',
   not_accepted: 'bg-red-100 text-red-700',
 };
@@ -30,6 +33,21 @@ export default function Applications() {
   const [tab, setTab] = useState<TabKey>('applied');
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [panelists, setPanelists] = useState<Panelist[]>([]);
+  const [scheduling, setScheduling] = useState(false);
+  const [managingPanel, setManagingPanel] = useState(false);
+
+  const loadPanelists = useCallback(async () => {
+    try {
+      setPanelists((await api.get('/applications/panelists')).data.data);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not load panelists.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPanelists();
+  }, [loadPanelists]);
   const [deadlineInput, setDeadlineInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -113,11 +131,14 @@ export default function Applications() {
 
   const decide = (outcome: 'accepted' | 'not_accepted') => run(async () => {
     const res = await api.post('/applications/decide', { mentee_ids: ids, outcome });
-    return `${res.data.data.updated} marked ${outcome === 'accepted' ? 'Accepted' : 'Not accepted'}. Nobody is emailed until you send outcome emails.`;
+    const { updated, failed } = res.data.data;
+    const text = `${updated} marked ${outcome === 'accepted' ? 'Accepted' : 'Not accepted'}. Applicants are not emailed until you send outcome emails.`;
+    // Not accepted before an interview cancels it for the panel; name any panelist the email missed
+    return { text: failed.length ? `${text} The cancellation to ${failed.map((f: { name: string }) => f.name).join(', ')} could not be sent.` : text, failed };
   });
 
   const unsent = data ? data.rows.filter((r) => (r.stage === 'accepted' || r.stage === 'not_accepted') && !r.outcome_notified_at).length : 0;
-  const undecided = data ? data.counts.applied + data.counts.shortlisted + data.counts.documents_submitted : 0;
+  const undecided = data ? data.counts.applied + data.counts.shortlisted + data.counts.documents_submitted + data.counts.interview_scheduled : 0;
 
   const sendOutcomes = () => {
     const warning = undecided > 0 ? `\n\n${undecided} applicants have no decision yet and will not be emailed.` : '';
@@ -139,7 +160,9 @@ export default function Applications() {
 
   const moveBack = (row: ApplicationRow) => run(async () => {
     const res = await api.post(`/applications/${row.id}/move-back`);
-    return `${row.first_name} ${row.last_name} moved back to ${stageLabel(res.data.data.stage)}.`;
+    const { stage, failed } = res.data.data;
+    const cancelled = row.stage === 'interview_scheduled' ? ' Their interview was cancelled and everyone was told.' : '';
+    return { text: failureMessage(failed, `${row.first_name} ${row.last_name} moved back to ${stageLabel(stage)}.${cancelled}`), failed };
   });
 
   const actionBar = () => {
@@ -168,6 +191,17 @@ export default function Applications() {
       case 'documents':
         return (
           <>
+            <button type="button" className={primaryButton} style={primaryStyle} disabled={none} onClick={() => setScheduling(true)}>Schedule interview</button>
+            {notAccepted}
+          </>
+        );
+      case 'interview':
+        return (
+          <>
+            <button type="button" className={secondaryButton} disabled={busy || ids.length !== 1} title="Select one applicant"
+              onClick={() => setScheduling(true)}>
+              Edit interview
+            </button>
             <button type="button" className={primaryButton} style={primaryStyle} disabled={none} onClick={() => decide('accepted')}>Accept</button>
             {notAccepted}
           </>
@@ -286,6 +320,11 @@ export default function Applications() {
                           <td className="px-4 py-3">
                             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${stageColours[row.stage]}`}>{stageLabel(row.stage)}</span>
                             {row.outcome_notified_at && <span className="ml-2 text-xs text-gray-500">emailed</span>}
+                            {row.interview && !row.interview.cancelled_at && (
+                              <span className="mt-1 block text-xs text-gray-500">
+                                {formatZambiaTime(row.interview.starts_at)} · {row.interview.panelists.length} panelist{row.interview.panelists.length === 1 ? '' : 's'}
+                              </span>
+                            )}
                           </td>
                           <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                             {row.stage !== 'applied' && !row.outcome_notified_at && (
@@ -316,6 +355,26 @@ export default function Applications() {
           </>
         )}
       </div>
+
+      {scheduling && data && (
+        <ScheduleInterviewDialog
+          rows={data.rows.filter((r) => selected.has(r.id))}
+          panelists={panelists}
+          onClose={() => setScheduling(false)}
+          onManagePanelists={() => setManagingPanel(true)}
+          onDone={(scheduled, failed) => {
+            setScheduling(false);
+            const text = failureMessage(failed, `${scheduled} interview${scheduled === 1 ? '' : 's'} saved; invitations sent.`);
+            setNotice(text);
+            setTone(noticeTone(failed));
+            setTab('interview');
+            load();
+          }}
+        />
+      )}
+      {managingPanel && (
+        <PanelistsDialog panelists={panelists} onClose={() => setManagingPanel(false)} onChanged={loadPanelists} />
+      )}
     </div>
   );
 }
