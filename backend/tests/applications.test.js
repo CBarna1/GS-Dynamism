@@ -89,3 +89,8 @@ test('re-application is all-or-nothing', async () => {
   await old.reload();
   assert.equal(old.email, 'jane@mail.com');
 });
+
+test('a new application starts at the Applied stage', async () => {
+  const mentee = await registerApplication(m, fields('stage@x.com'), NOW);
+  assert.equal((await m.Mentee.findByPk(mentee.id)).stage, 'applied');
+});

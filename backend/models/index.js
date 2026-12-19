@@ -15,6 +15,7 @@ const Testimonial = require('./Testimonial');
 const GraduationCohort = require('./GraduationCohort');
 const GraduationPhoto = require('./GraduationPhoto');
 const Cohort = require('./Cohort');
+const Round2Document = require('./Round2Document');
 
 const models = {
   User,
@@ -31,7 +32,8 @@ const models = {
   Testimonial,
   GraduationCohort,
   GraduationPhoto,
-  Cohort
+  Cohort,
+  Round2Document
 };
 
 // This loop is the magic part—it "plugs in" the associations

@@ -47,6 +47,7 @@ async function registerApplication(models, fields, now = new Date()) {
       preferences: fields.preferences || '',
       password_hash: null,
       application_status: 'pending',
+      stage: 'applied',
       email_verified: false,
       verification_token: null,
       verification_token_expires: null,
