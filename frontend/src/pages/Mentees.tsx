@@ -185,10 +185,12 @@ const Mentees = () => {
       const body = cohort_id && Number(cohort_id) !== selectedMentee.cohort_id
         ? { ...rest, cohort_id: Number(cohort_id) }
         : rest;
-      await api.put(`/mentees/${selectedMentee.id}`, body, {
+      const res = await api.put(`/mentees/${selectedMentee.id}`, body, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      setSuccess('Mentee updated successfully!');
+      // The update saved, but tell the admin if the approval/rejection email failed
+      if (res.data.email_warning) setError(`Mentee updated, but ${res.data.email_warning.charAt(0).toLowerCase()}${res.data.email_warning.slice(1)}`);
+      else setSuccess('Mentee updated successfully!');
       setIsModalOpen(false);
       fetchData();
       setTimeout(() => setSuccess(''), 3000);
