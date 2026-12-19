@@ -18,8 +18,19 @@ Everything happens on **Admin → Applications**. Pick the cohort at the top.
 2. **Applied** tab: tick the people you want and click **Shortlist & send upload links**. Each gets an email with a private link (no account needed) to upload a **CV** and a **personal statement**: PDF or Word, up to 5 MB each.
 3. **Shortlisted** tab: who has uploaded what. If someone lost their email, **Resend link** sends a new one (the old link stops working).
 4. When both documents are in, the person moves to **Documents in**. Click **CV ✓** or **PS ✓** to download them. Click a row to see their Round 1 answers.
-5. Decide: **Accept** (from Documents in) or **Not accepted** (from any tab). **Nobody is emailed yet.** You can change a decision, or use **Move back**, until the outcome is sent.
-6. When the cohort's application process is done, go to **Decided** and click **Send outcome emails**:
+5. **Schedule interviews** (Documents in tab): tick people and click **Schedule interview**.
+   - Give each person a date and time in **Zambia time**, whatever your computer's clock says.
+   - Add one meeting link (Google Meet or Zoom, starting with https://), a length (45 minutes unless you change it) and the panelists.
+   - The first time, click **Manage panelists** to add the panel's names and emails. The list is kept for next time. Removing someone keeps their name on past interviews.
+   - The applicant and each panelist get an invitation with a **calendar invite**, then reminders **24 hours** and **1 hour** before.
+   - Panelists see only the applicant's name, the time and the link, **never the CV or statement**.
+   - People booked less than 24 hours ahead get only the 1-hour reminder.
+6. To change an interview, go to the **Interview** tab, select one person and click **Edit interview**. Everyone gets an update, and their calendars change in place. A panelist you take off gets a cancellation.
+7. Decide: **Accept** (Interview tab, after the interview) or **Not accepted** (from any tab). **Applicants are not emailed yet.**
+   - Marking someone Not accepted before their interview cancels it for the panelists only.
+   - **Move back** from the Interview tab cancels the interview and tells everyone, including the applicant.
+   - You can change a decision until the outcome is sent.
+8. When the cohort's application process is done, go to **Decided** and click **Send outcome emails**:
    - Accepted people get the "set your password" email (link valid for 7 days) and become mentees with portal accounts. They then appear on the Mentees page.
    - Everyone not accepted gets the rejection email, and is a priority if they apply to a later cohort.
    - If an email fails, you'll see who it was. Click the button again to retry only those people.
@@ -55,7 +66,7 @@ When a cohort has finished, click **End cohort**:
 What happens:
 
 - Mentees in that cohort are logged out and can't log in again.
-- Their names, emails, phone numbers, passwords and application answers are **erased permanently**. Their Round 2 CVs and personal statements are deleted from the server. They appear as "Former mentee #id".
+- Their names, emails, phone numbers, passwords and application answers are **erased permanently**. Their Round 2 CVs and personal statements are deleted from the server. Interview meeting links are cleared (interview dates are kept for reports). They appear as "Former mentee #id".
 - **Kept:** matches, messages, progress entries, their status and cohort, so mentors keep their read-only history and the cohort's numbers stay in reports.
 - The cohort's active matches are marked **completed**, so its mentors are free to be matched with the next cohort.
 - Closed accounts no longer appear on the Matches page.
