@@ -10,6 +10,7 @@ const { initializeDatabase } = require('./config/db');
 const models = require('./models/index');
 const { sequelize } = models;
 const { prepareDatabase } = require('./lib/prepareDatabase');
+const { startReminderJob } = require('./lib/reminders');
 
 // 3. Import SEO routes
 const setupSEORoutes = require('./routes/seo');
@@ -93,6 +94,10 @@ async function startServer() {
     app.listen(PORT, () => {
       console.log(`\n🚀 Server running on http://localhost:${PORT}`);
       console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}\n`);
+      if (process.env.NODE_ENV !== 'test') {
+        startReminderJob(models);
+        console.log('⏰ Interview reminders running every 5 minutes');
+      }
     });
   } catch (err) {
     console.error('❌ Startup failed:', err.message);
