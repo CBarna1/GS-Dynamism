@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { freshDb } = require('./helpers/testDb');
 const { buildCohortExport, exportFilename, EXPORT_COLUMNS } = require('../lib/cohortExport');
 
-const HEADER = 'Cohort,Mentee ID,First name,Last name,Email,Phone,Status,Priority re-applicant,Previous application ID,Applied on,Email verified,Background,Goals,Preferences,Mentor name,Mentor email,Matched on,Match status,Progress entries,Messages sent by mentee,Anonymised on,Stage,CV submitted,Personal statement submitted';
+const HEADER = 'Cohort,Mentee ID,First name,Last name,Email,Phone,Status,Priority re-applicant,Previous application ID,Applied on,Email verified,Background,Goals,Preferences,Mentor name,Mentor email,Matched on,Match status,Progress entries,Messages sent by mentee,Anonymised on,Stage,CV submitted,Personal statement submitted,Interview date,Outcome';
 
 let m;
 let c6;
@@ -91,4 +91,18 @@ test('Round 2 columns: stage label and documents', async () => {
   assert.equal(col(j, 'Personal statement submitted'), 'No');
   const g = rows.find((x) => x[1] === String(gone.id));
   assert.equal(col(g, 'Stage'), '');
+});
+
+test('interview date and outcome columns', async () => {
+  await jane.update({ stage: 'accepted' });
+  await m.Interview.create({ mentee_id: jane.id, starts_at: new Date('2027-02-02T08:00:00Z'), meeting_link: 'https://x.com', invited_at: new Date('2027-01-25T08:00:00Z') });
+  const rows = parse((await buildCohortExport(m, c6.id)).csv).slice(1);
+  const col = (r, name) => r[EXPORT_COLUMNS.indexOf(name)];
+  const j = rows.find((x) => x[1] === String(jane.id));
+  assert.match(col(j, 'Interview date'), /^2027-02-02/);
+  assert.equal(col(j, 'Outcome'), 'Accepted');
+  assert.equal(col(j, 'Stage'), 'Accepted');
+  const g = rows.find((x) => x[1] === String(gone.id));
+  assert.equal(col(g, 'Interview date'), '');
+  assert.equal(col(g, 'Outcome'), '');
 });

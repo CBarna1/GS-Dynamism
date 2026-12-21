@@ -2,7 +2,7 @@
  * Round 2 migration (safe to re-run; runs on startup via lib/prepareDatabase.js):
  *  - adds stage / round2_token_hash / outcome_notified_at to `mentees`
  *  - adds round2_deadline to `cohorts`
- *  - creates `round2_documents`
+ *  - creates `round2_documents`, and the interview tables (panelists, interviews, interview_panelists, interview_reminders)
  *  - puts undecided applicants of cohorts that have not ended at the Applied stage
  */
 const { DataTypes, Op } = require('sequelize');
@@ -30,6 +30,8 @@ async function migrateRound2({ sequelize, models, log = console.log }) {
   if (tables.includes('mentees')) await addMissing(qi, 'mentees', MENTEE_COLUMNS, log);
   if (tables.includes('cohorts')) await addMissing(qi, 'cohorts', { round2_deadline: { type: DataTypes.DATE, allowNull: true } }, log);
   await models.Round2Document.sync();
+  // Interviews (part 2): create-if-missing, never altered by sync
+  for (const name of ['Panelist', 'Interview', 'InterviewPanelist', 'InterviewReminder']) await models[name].sync();
   if (!tables.includes('cohorts') || !(await qi.describeTable('mentees')).cohort_id) return;
 
   const running = (await models.Cohort.findAll({ where: { ended_at: null }, attributes: ['id'], raw: true })).map((c) => c.id);

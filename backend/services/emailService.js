@@ -190,7 +190,8 @@ const sendShortlistEmail = async (email, firstName, link, deadline) => sendEmail
 );
 
 // Generic send email
-const sendEmail = async (to, subject, htmlBody) => {
+/** `extra` adds nodemailer options, e.g. { icalEvent: { method, content } } for calendar invites. */
+const sendEmail = async (to, subject, htmlBody, extra = {}) => {
   try {
     if (!to || !subject || !htmlBody) {
       return { success: false, error: 'Missing required parameters: to, subject, htmlBody' };
@@ -200,7 +201,8 @@ const sendEmail = async (to, subject, htmlBody) => {
       to,
       subject,
       html: htmlBody,
-      replyTo: 'info@guidingstarszm.com'
+      replyTo: 'info@guidingstarszm.com',
+      ...extra,
     };
     await transporter.sendMail(mailOptions);
     console.log('Email sent to:', to);
@@ -335,6 +337,7 @@ const sendPasswordResetEmail = async (email, name, resetLink) => sendEmail(
 module.exports = {
   sendShortlistEmail,
   formatZambiaTime,
+  escapeHtml,
   sendPasswordResetEmail,
   sendWelcomeEmail,
   sendRejectionEmail,
