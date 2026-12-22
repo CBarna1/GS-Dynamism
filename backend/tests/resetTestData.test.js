@@ -47,7 +47,7 @@ afterEach(() => {
 test('counting changes nothing and lists the mentors', async () => {
   const counts = await countTestData(m);
   assert.equal(counts.mentees, 2);
-  assert.equal(counts.cohortsToDelete, 1);
+  assert.equal(counts.cohorts, 2);
   assert.equal(counts.interviews, 1);
   assert.equal(counts.round2Documents, 1);
   assert.equal(counts.menteeLogins, 1);
@@ -55,12 +55,12 @@ test('counting changes nothing and lists the mentors', async () => {
   assert.equal(await m.Mentee.count(), 2);
 });
 
-test('removes every mentee and everything hanging off them, keeps Cohort 7, mentors and admins', async () => {
+test('removes every mentee, every cohort and everything hanging off them, keeps mentors and admins', async () => {
   await resetTestData(m, { includeMentors: false });
   for (const model of ['Mentee', 'Match', 'Message', 'ProgressEntry', 'Round2Document', 'Interview', 'InterviewPanelist', 'InterviewReminder']) {
     assert.equal(await m[model].count(), 0, model);
   }
-  assert.deepEqual((await m.Cohort.findAll({ raw: true })).map((c) => c.number), [7]);
+  assert.equal(await m.Cohort.count(), 0);
   assert.equal(await m.User.count({ where: { role: 'mentee' } }), 0);
   assert.equal(await m.User.count({ where: { role: 'admin' } }), 1);
   assert.equal(await m.User.count({ where: { role: 'mentor' } }), 1);

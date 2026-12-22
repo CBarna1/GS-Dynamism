@@ -1,7 +1,7 @@
 /**
- * One-off clean start before the first real cohort (Cohort 7): removes every
- * mentee and everything that hangs off them, every cohort except Cohort 7,
- * mentee logins and the uploaded Round 2 files. Mentors (with their logins and
+ * One-off clean start before the first real cohort: removes every mentee and
+ * everything that hangs off them, every cohort, mentee logins and the uploaded
+ * Round 2 files. Mentors (with their logins and
  * applications) go only when includeMentors is set. Admin accounts, panelists
  * and website content are never touched. Permanent.
  */
@@ -9,8 +9,6 @@ const fs = require('fs');
 const path = require('path');
 const { Op } = require('sequelize');
 const { round2Dir } = require('./round2');
-
-const KEEP_COHORT = 7;
 
 async function countTestData(models) {
   const { Mentee, Match, Message, ProgressEntry, Round2Document, Interview, Cohort, User, Mentor, MentorApplication } = models;
@@ -28,7 +26,7 @@ async function countTestData(models) {
     progressEntries: await ProgressEntry.count(),
     round2Documents: await Round2Document.count(),
     interviews: await Interview.count(),
-    cohortsToDelete: await Cohort.count({ where: { number: { [Op.ne]: KEEP_COHORT } } }),
+    cohorts: await Cohort.count(),
     mentors: mentors.length,
     mentorApplications: await MentorApplication.count(),
     mentorNames: mentorUsers.map((u) => `${u.first_name} ${u.last_name} (${u.email})`),
@@ -50,7 +48,7 @@ async function resetTestData(models, { includeMentors }) {
     await models.Match.destroy(all);
     await models.Mentee.destroy(all);
     await models.User.destroy({ where: { role: 'mentee' }, transaction });
-    await models.Cohort.destroy({ where: { number: { [Op.ne]: KEEP_COHORT } }, transaction });
+    await models.Cohort.destroy(all);
     if (includeMentors) {
       await models.Mentor.destroy(all);
       await models.MentorApplication.destroy(all);
@@ -65,4 +63,4 @@ async function resetTestData(models, { includeMentors }) {
   }
 }
 
-module.exports = { countTestData, resetTestData, KEEP_COHORT };
+module.exports = { countTestData, resetTestData };
