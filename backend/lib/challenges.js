@@ -227,7 +227,7 @@ function challengeView(c) {
     description: c.description,
     criteria: c.criteria,
     due_at: c.due_at,
-    created_at: c.created_at,
+    created_at: c.createdAt,
   };
 }
 

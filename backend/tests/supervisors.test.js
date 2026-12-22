@@ -85,6 +85,9 @@ test('a supervisor sees their mentees with their challenges, and reports to mana
   assert.equal(rep.status, 201);
   const list = await app.request('GET', '/api/supervisors', { token: admin() });
   assert.deepEqual(list.json.data.supervisors[0].reports.map((r) => r.body), ['M2 has not started the CV.']);
+  assert.ok(!Number.isNaN(Date.parse(list.json.data.supervisors[0].reports[0].created_at)), 'reports have a date');
+  assert.ok(!Number.isNaN(Date.parse(rep.json.data.created_at)));
+  assert.ok(!Number.isNaN(Date.parse(me.json.data.mentees[0].challenges[0].created_at)));
   // mentees and admins cannot use the supervisor page; supervisors cannot use the admin one
   assert.equal((await app.request('GET', '/api/supervisors/me', { token: admin() })).status, 403);
   assert.equal((await app.request('GET', '/api/supervisors', { token: sup })).status, 403);

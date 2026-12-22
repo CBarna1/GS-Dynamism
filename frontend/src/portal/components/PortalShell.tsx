@@ -25,10 +25,10 @@ export default function PortalShell({ role, title, subtitle, actions, children }
 
   return (
     <div className="min-h-screen bg-stone-50">
-      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 bg-stone-900 shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 sm:px-6">
           <a href={siteUrl('/home')} className="shrink-0" aria-label="Guiding Stars home">
-            <img src="/img/HORIZONTAL.png" alt="Guiding Stars" className="h-9 w-auto" />
+            <img src="/img/HORIZONTAL.png" alt="Guiding Stars" className="h-10 w-auto" />
           </a>
           <nav aria-label="Portal" className="flex flex-1 gap-1 overflow-x-auto">
             {navFor(role).map(({ to, label, Icon }) => (
@@ -36,7 +36,7 @@ export default function PortalShell({ role, title, subtitle, actions, children }
                 key={to}
                 to={to}
                 className={({ isActive }) => `flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  isActive ? 'bg-orange-50 text-orange-700' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'}`}
+                  isActive ? 'bg-orange-500 text-white' : 'text-stone-300 hover:bg-white/10 hover:text-white'}`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">{label}</span>
@@ -44,7 +44,7 @@ export default function PortalShell({ role, title, subtitle, actions, children }
             ))}
           </nav>
           <button type="button" onClick={signOut}
-            className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900">
+            className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-stone-300 hover:bg-white/10 hover:text-white">
             <LogOut className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Sign out</span>
           </button>

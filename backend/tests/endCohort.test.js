@@ -221,7 +221,10 @@ test('ending a cohort removes challenge work, files and notes; keeps pass/fail a
       challenge_id: challenge.id, mentee_id: jane.id, body: 'My CV', stored_name: 'work.pdf', original_name: 'jane-cv.pdf',
       submitted_at: NOW, criteria_met: [true], passed: true, feedback: 'Good, Jane', supervisor_note: 'Checked with Jane',
     });
+    await m.PortalDocument.create({ owner_role: 'mentee', owner_id: jane.id, cohort_id: c6.id, title: 'CV', stored_name: 'work.pdf', original_name: 'cv.pdf', mime: 'application/pdf', size: 4, file_folder: '6' });
+    await m.PortalDocument.create({ owner_role: 'mentor', owner_id: 9, mentor_id: 9, title: 'Reading list', stored_name: 'r.pdf', original_name: 'r.pdf', mime: 'application/pdf', size: 4, file_folder: 'none' });
     await endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 1 }, NOW);
+    assert.deepEqual((await m.PortalDocument.findAll()).map((d) => d.title), ['Reading list'], 'only documents stored with the cohort go');
     await sub.reload();
     assert.deepEqual([sub.body, sub.stored_name, sub.original_name, sub.feedback, sub.supervisor_note], [null, null, null, null, null]);
     assert.equal(sub.passed, true);

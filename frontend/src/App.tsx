@@ -27,6 +27,7 @@ import Mentees from './pages/Mentees';
 import Cohorts from './pages/Cohorts';
 import Challenges from './pages/Challenges';
 import Supervisors from './pages/Supervisors';
+import Documents from './pages/Documents';
 import Applications from './pages/Applications';
 import Round2Upload from './pages/Round2Upload';
 import Mentors from './pages/Mentors';
@@ -117,6 +118,9 @@ function SiteRoutes({ pathname }: { pathname: string }) {
                        pathname.startsWith('/admin/change-password') ||
                        pathname.startsWith('/mentees') ||
                        pathname.startsWith('/cohorts') ||
+                       pathname.startsWith('/challenges') ||
+                       pathname.startsWith('/supervisors') ||
+                       pathname.startsWith('/documents') ||
                        pathname.startsWith('/applications') ||
                        pathname.startsWith('/round-2') ||
                        pathname.startsWith('/mentors') ||
@@ -170,6 +174,11 @@ function SiteRoutes({ pathname }: { pathname: string }) {
         <Route path="/challenges" element={
           <ProtectedRoute requiredRole="admin">
             <AdminLayout><Challenges /></AdminLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/documents" element={
+          <ProtectedRoute requiredRole="admin">
+            <AdminLayout><Documents /></AdminLayout>
           </ProtectedRoute>
         } />
         <Route path="/supervisors" element={

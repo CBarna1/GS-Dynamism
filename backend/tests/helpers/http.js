@@ -10,12 +10,13 @@ async function startApp(mount) {
     const s = app.listen(0, () => resolve(s));
   });
   const base = `http://127.0.0.1:${server.address().port}`;
-  /** `file: { field, name, bytes }` sends multipart form data instead of JSON. */
-  const request = async (method, path, { token, body, file } = {}) => {
+  /** `file: { field, name, bytes }` sends multipart form data instead of JSON, with `fields` as text parts. */
+  const request = async (method, path, { token, body, file, fields } = {}) => {
     const auth = token ? { Authorization: `Bearer ${token}` } : {};
     let init = { method, headers: { 'Content-Type': 'application/json', ...auth }, body: body ? JSON.stringify(body) : undefined };
     if (file) {
       const form = new FormData();
+      for (const [k, v] of Object.entries(fields || {})) form.append(k, String(v));
       form.append(file.field || 'file', new Blob([file.bytes]), file.name);
       init = { method, headers: auth, body: form };
     }

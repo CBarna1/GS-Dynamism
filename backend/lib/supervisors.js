@@ -59,7 +59,7 @@ async function listSupervisors(models) {
       email: u.email,
       mentees: own.map((m) => ({ id: m.id, name: menteeName(m), applicant_status: m.applicant_status })),
       too_few: own.length < MIN_MENTEES,
-      reports: reports.filter((r) => r.supervisor_id === u.id).map((r) => ({ id: r.id, body: r.body, created_at: r.created_at })),
+      reports: reports.filter((r) => r.supervisor_id === u.id).map((r) => ({ id: r.id, body: r.body, created_at: r.createdAt })),
     };
   });
 }
@@ -122,7 +122,7 @@ async function supervisorDashboard(models, supervisorId) {
   return {
     supervisor: { id: user.id, first_name: user.first_name, last_name: user.last_name, email: user.email },
     mentees: rows,
-    reports: reports.map((r) => ({ id: r.id, body: r.body, created_at: r.created_at })),
+    reports: reports.map((r) => ({ id: r.id, body: r.body, created_at: r.createdAt })),
   };
 }
 
@@ -131,7 +131,7 @@ async function addReport(models, { supervisorId, body }) {
   if (!text) throw new CohortError(400, 'Write your report first');
   if (text.length > 10000) throw new CohortError(400, 'The report is too long');
   const report = await models.SupervisorReport.create({ supervisor_id: supervisorId, body: text });
-  return { id: report.id, body: report.body, created_at: report.created_at };
+  return { id: report.id, body: report.body, created_at: report.createdAt };
 }
 
 module.exports = { MIN_MENTEES, MAX_MENTEES, createSupervisor, listSupervisors, assignableMentees, assignSupervisor, deleteSupervisor, supervisorDashboard, addReport };
