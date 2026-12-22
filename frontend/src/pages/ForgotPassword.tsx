@@ -4,19 +4,20 @@ import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { portalUrl, siteUrl } from '../portal/hosts';
 
-type AccountType = 'admin' | 'mentor' | 'mentee';
+type AccountType = 'admin' | 'mentor' | 'mentee' | 'supervisor';
 
 const LOGIN_PATHS: Record<AccountType, string> = {
   admin: '/login',
   mentor: '/mentor/login',
   mentee: '/mentee/login',
+  supervisor: '/supervisor/login',
 };
 
 function ForgotPassword() {
   const [searchParams] = useSearchParams();
   const typeParam = searchParams.get('type');
   const accountType: AccountType | undefined =
-    typeParam === 'admin' || typeParam === 'mentor' || typeParam === 'mentee' ? typeParam : undefined;
+    typeParam === 'admin' || typeParam === 'mentor' || typeParam === 'mentee' || typeParam === 'supervisor' ? typeParam : undefined;
 
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');

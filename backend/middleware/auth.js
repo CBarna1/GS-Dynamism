@@ -34,4 +34,12 @@ const adminOnly = (req, res, next) => {
   next();
 };
 
-module.exports = { authMiddleware, adminOnly };
+/** Allows only the listed roles (use after authMiddleware). */
+const requireRole = (...roles) => (req, res, next) => {
+  if (!roles.includes(req.user?.role)) {
+    return res.status(403).json({ success: false, message: 'Access denied' });
+  }
+  next();
+};
+
+module.exports = { authMiddleware, adminOnly, requireRole };

@@ -37,6 +37,9 @@ const Mentee = sequelize.define('Mentee', {
   // Application form (added by scripts/migrateRound2.js on existing databases).
   // background = highest level of education, goals = motivation for applying.
   middle_name: { type: DataTypes.STRING(255), allowNull: true },
+  // Programme (added by scripts/migrateRound2.js): supervisor = users.id of role supervisor
+  supervisor_id: { type: DataTypes.INTEGER, allowNull: true },
+  graduated_at: { type: DataTypes.DATE, allowNull: true },
   gender: { type: DataTypes.STRING(32), allowNull: true },
   // student | graduand | emerging_professional | other (then applicant_status_other says what)
   applicant_status: { type: DataTypes.STRING(32), allowNull: true },

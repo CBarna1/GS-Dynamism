@@ -4,6 +4,7 @@ const { registerApplication } = require('../lib/applications');
 const { CohortError } = require('../lib/cohortService');
 const { assignCohort, listMenteesForAdmin, editableFields } = require('../lib/menteeCohorts');
 const { isMenteeType } = require('../lib/menteeTypes');
+const { deleteMenteeSubmissions } = require('../lib/challenges');
 
 /** PUT /api/mentees/cohort  { mentee_ids, cohort_id }: bulk-assign mentees to a cohort. */
 exports.assignCohort = async (req, res) => {
@@ -186,6 +187,7 @@ exports.deleteMentee = async (req, res) => {
     const mentee = await Mentee.findByPk(req.params.id);
     if (!mentee) return res.status(404).json({ success: false, message: 'Mentee not found' });
     await deleteMenteeDocuments(models, mentee);
+    await deleteMenteeSubmissions(models, mentee);
     await mentee.destroy();
     res.json({ success: true, message: 'Mentee deleted successfully' });
   } catch (error) {

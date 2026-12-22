@@ -9,6 +9,7 @@ const { countTestData, resetTestData } = require('../lib/resetTestData');
 const NOW = new Date('2027-01-10T08:00:00Z');
 let m;
 let dir;
+let portalDir;
 
 beforeEach(async () => {
   m = await freshDb();
@@ -37,10 +38,20 @@ beforeEach(async () => {
   const panelist = await m.Panelist.create({ name: 'Pat', email: 'pat@x.com' });
   await m.InterviewPanelist.create({ interview_id: interview.id, panelist_id: panelist.id });
   await m.InterviewReminder.create({ interview_id: interview.id, recipient: 'mentee', kind: '24h', sent_at: NOW });
+  const challenge = await m.Challenge.create({ cohort_id: c6.id, title: 'CV', criteria: ['x'] });
+  await m.ChallengeSubmission.create({ challenge_id: challenge.id, mentee_id: jane.id, body: 'b', submitted_at: NOW });
+  const sue = await m.User.create({ first_name: 'Sue', last_name: 'Sup', email: 'sue@x.com', password_hash: 'x', role: 'supervisor' });
+  await m.SupervisorReport.create({ supervisor_id: sue.id, body: 'All good' });
+  portalDir = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-'));
+  process.env.PORTAL_FILES_DIR = portalDir;
+  fs.mkdirSync(path.join(portalDir, '6'));
+  fs.writeFileSync(path.join(portalDir, '6', 'work.pdf'), 'x');
 });
 
 afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(portalDir, { recursive: true, force: true });
+  delete process.env.PORTAL_FILES_DIR;
   delete process.env.ROUND2_DIR;
 });
 
@@ -50,6 +61,8 @@ test('counting changes nothing and lists the mentors', async () => {
   assert.equal(counts.cohorts, 2);
   assert.equal(counts.interviews, 1);
   assert.equal(counts.round2Documents, 1);
+  assert.equal(counts.challengeSubmissions, 1);
+  assert.equal(counts.supervisors, 1);
   assert.equal(counts.menteeLogins, 1);
   assert.deepEqual(counts.mentorNames, ['Tom Mentor (tom@x.com)']);
   assert.equal(await m.Mentee.count(), 2);
@@ -57,7 +70,7 @@ test('counting changes nothing and lists the mentors', async () => {
 
 test('removes every mentee, every cohort and everything hanging off them, keeps mentors and admins', async () => {
   await resetTestData(m, { includeMentors: false });
-  for (const model of ['Mentee', 'Match', 'Message', 'ProgressEntry', 'Round2Document', 'Interview', 'InterviewPanelist', 'InterviewReminder']) {
+  for (const model of ['Challenge', 'ChallengeSubmission', 'Mentee', 'Match', 'Message', 'ProgressEntry', 'Round2Document', 'Interview', 'InterviewPanelist', 'InterviewReminder']) {
     assert.equal(await m[model].count(), 0, model);
   }
   assert.equal(await m.Cohort.count(), 0);
@@ -67,11 +80,13 @@ test('removes every mentee, every cohort and everything hanging off them, keeps 
   assert.equal(await m.Mentor.count(), 1);
   assert.equal(await m.MentorApplication.count(), 1);
   assert.equal(await m.Panelist.count(), 1, 'panelists are people, not test records');
+  assert.equal(await m.User.count({ where: { role: 'supervisor' } }), 1);
 });
 
-test('deletes the uploaded Round 2 files', async () => {
+test('deletes the uploaded Round 2 and portal files', async () => {
   await resetTestData(m, { includeMentors: false });
   assert.deepEqual(fs.readdirSync(dir), []);
+  assert.deepEqual(fs.readdirSync(portalDir), []);
 });
 
 test('includeMentors also removes mentors, their logins and their applications, never admins', async () => {
@@ -79,6 +94,8 @@ test('includeMentors also removes mentors, their logins and their applications, 
   assert.equal(await m.Mentor.count(), 0);
   assert.equal(await m.MentorApplication.count(), 0);
   assert.equal(await m.User.count({ where: { role: 'mentor' } }), 0);
+  assert.equal(await m.User.count({ where: { role: 'supervisor' } }), 0);
+  assert.equal(await m.SupervisorReport.count(), 0);
   assert.equal(await m.User.count({ where: { role: 'admin' } }), 1);
 });
 
