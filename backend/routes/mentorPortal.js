@@ -39,7 +39,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
         {
           model: require('../models').Mentee,
           as: 'Mentee',
-          attributes: ['id', 'first_name', 'last_name', 'email', 'phone', 'goals', 'background'],
+          attributes: ['id', 'first_name', 'last_name', 'email', 'phone', 'goals', 'background', 'applicant_status'],
         },
       ],
       order: [['match_date', 'DESC']],

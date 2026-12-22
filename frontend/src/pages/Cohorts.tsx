@@ -106,6 +106,7 @@ export default function Cohorts() {
                 <th className="px-4 py-3">Cohort</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Applications</th>
+                <th className="px-4 py-3">Programme starts</th>
                 <th className="px-4 py-3 text-right">Mentees</th>
                 <th className="px-4 py-3 text-right">Matched</th>
                 <th className="px-4 py-3">Actions</th>
@@ -113,7 +114,7 @@ export default function Cohorts() {
             </thead>
             <tbody>
               {loading && (
-                <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>
+                <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>
               )}
               {!loading && cohorts.map((c) => (
                 <tr key={c.id} className="border-b last:border-0">
@@ -125,6 +126,15 @@ export default function Cohorts() {
                     {c.applications_open_at
                       ? `${formatDateTime(c.applications_open_at)} – ${formatDateTime(c.applications_close_at)}`
                       : '—'}
+                  </td>
+                  <td className="px-4 py-3">
+                    {c.status === 'ended' ? (c.programme_starts_on || '—') : (
+                      <input type="date" aria-label={`Programme start for Cohort ${c.number}`}
+                        className="rounded-lg border border-gray-300 px-2 py-1 text-sm focus:border-orange-400 focus:outline-none"
+                        value={c.programme_starts_on || ''}
+                        onChange={(e) => run(() => api.put(`/cohorts/${c.id}/programme-start`, { starts_on: e.target.value || null }),
+                          e.target.value ? `Cohort ${c.number}'s programme starts ${e.target.value}. Mentees see their week on their dashboard.` : `Start date cleared for Cohort ${c.number}.`)} />
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right">
                     {c.mentee_count}
@@ -162,7 +172,7 @@ export default function Cohorts() {
               ))}
               {!loading && (
                 <tr className="bg-gray-50">
-                  <td className="px-4 py-3 text-gray-700" colSpan={3}>Not assigned to a cohort</td>
+                  <td className="px-4 py-3 text-gray-700" colSpan={4}>Not assigned to a cohort</td>
                   <td className="px-4 py-3 text-right font-semibold">{unassigned}</td>
                   <td />
                   <td className="px-4 py-3">

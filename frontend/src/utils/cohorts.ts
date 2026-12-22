@@ -9,6 +9,7 @@ export interface CohortRow {
   applications_open_at: string | null;
   applications_close_at: string | null;
   ended_at: string | null;
+  programme_starts_on?: string | null;
   mentee_count: number;
   matched_count: number;
   priority_count: number;

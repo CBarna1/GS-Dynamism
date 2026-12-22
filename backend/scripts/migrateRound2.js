@@ -3,7 +3,7 @@
  *  - adds stage / round2_token_hash / outcome_notified_at to `mentees`
  *  - adds the application form columns to `mentees` (middle_name ... heard_about)
  *  - creates the editable apply_whatsapp_link content field
- *  - adds round2_deadline to `cohorts`
+ *  - adds round2_deadline and programme_starts_on to `cohorts`
  *  - creates `round2_documents`, and the interview tables (panelists, interviews, interview_panelists, interview_reminders)
  *  - puts undecided applicants of cohorts that have not ended at the Applied stage
  */
@@ -43,7 +43,12 @@ async function migrateRound2({ sequelize, models, log = console.log }) {
   const tables = (await qi.showAllTables()).map((t) => (typeof t === 'string' ? t : t.tableName).toLowerCase());
   // Columns only on tables that exist: this also runs before the cohorts migration on startup
   if (tables.includes('mentees')) await addMissing(qi, 'mentees', MENTEE_COLUMNS, log);
-  if (tables.includes('cohorts')) await addMissing(qi, 'cohorts', { round2_deadline: { type: DataTypes.DATE, allowNull: true } }, log);
+  if (tables.includes('cohorts')) {
+    await addMissing(qi, 'cohorts', {
+      round2_deadline: { type: DataTypes.DATE, allowNull: true },
+      programme_starts_on: { type: DataTypes.DATEONLY, allowNull: true },
+    }, log);
+  }
   await models.Round2Document.sync();
   // Interviews (part 2): create-if-missing, never altered by sync
   for (const name of ['Panelist', 'Interview', 'InterviewPanelist', 'InterviewReminder']) await models[name].sync();

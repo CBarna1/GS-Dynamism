@@ -1,5 +1,6 @@
 import React, { useEffect, useState, Fragment, useContext } from 'react';
 import ApplicationAnswers from '../components/applications/ApplicationAnswers';
+import { MENTEE_TYPES } from '../utils/menteeTypes';
 import type { StoredAnswers } from '../utils/applicationForm';
 import { Dialog, Transition } from '@headlessui/react';
 import { useSearchParams } from 'react-router-dom';
@@ -28,6 +29,7 @@ interface Mentee {
   priority: boolean;
   previous_cohort_number: number | null;
   anonymised_at: string | null;
+  applicant_status?: string | null;
 }
 
 const displayName = (m: Mentee) =>
@@ -63,6 +65,7 @@ const Mentees = () => {
   const [selectedMentee, setSelectedMentee] = useState<Mentee | null>(null);
   const [formData, setFormData] = useState({
     application_status: '',
+    applicant_status: '',
     notes: '',
     mentor_id: '',
     cohort_id: '',
@@ -162,6 +165,7 @@ const Mentees = () => {
     setSelectedMentee(mentee);
     setFormData({
       application_status: mentee.application_status,
+      applicant_status: mentee.applicant_status || '',
       notes: mentee.notes || '',
       mentor_id: mentee.mentor_id?.toString() || '',
       cohort_id: mentee.cohort_id?.toString() || '',
@@ -182,7 +186,9 @@ const Mentees = () => {
     setSubmitLoading(true);
     setError('');
     try {
-      const { cohort_id, ...rest } = formData;
+      const { cohort_id, applicant_status, ...others } = formData;
+      // The type is only sent once one is chosen (the server refuses an empty type)
+      const rest = applicant_status ? { ...others, applicant_status } : others;
       // Only send a cohort change (assigning goes through the cohort rules on the server)
       const body = cohort_id && Number(cohort_id) !== selectedMentee.cohort_id
         ? { ...rest, cohort_id: Number(cohort_id) }
@@ -682,6 +688,26 @@ const Mentees = () => {
                               <option value="active">Active</option>
                               <option value="completed">Completed</option>
                             </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              Mentee type
+                            </label>
+                            <select
+                              name="applicant_status"
+                              value={formData.applicant_status}
+                              onChange={handleInputChange}
+                              onFocus={inputFocus}
+                              onBlur={inputBlur}
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg outline-none transition"
+                            >
+                              {!formData.applicant_status && <option value="">Not set</option>}
+                              {MENTEE_TYPES.map(t => (
+                                <option key={t.value} value={t.value}>{t.label}</option>
+                              ))}
+                            </select>
+                            <p className="mt-1 text-xs text-gray-500">Graduands and emerging professionals get a mentor (weeks 5–12). Students do not.</p>
                           </div>
 
                           <div>

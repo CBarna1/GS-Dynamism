@@ -3,6 +3,7 @@ const { Op } = require('sequelize');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
 const { Match, Mentor, Mentee, User } = require('../models/index'); // ✅ Use index to ensure associations are loaded
 const { sendMatchNotificationEmails } = require('../services/emailService');
+const { PAIRED_TYPES, pairingRefusal } = require('../lib/menteeTypes');
 
 const router = express.Router();
 
@@ -30,7 +31,7 @@ router.get('/', authMiddleware, adminOnly, async (req, res) => {
         {
           model: Mentee,
           as: 'Mentee', // ✅ Crucial: Must match the alias in Match.js
-          attributes: ['first_name', 'last_name', 'email', 'goals', 'preferences']
+          attributes: ['first_name', 'last_name', 'email', 'goals', 'preferences', 'applicant_status']
         },
       ],
       order: [['created_at', 'DESC']]
@@ -70,12 +71,13 @@ router.post('/', authMiddleware, adminOnly, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Mentee not found or not eligible for matching' });
     }
 
-    // 2. Prevent duplicate active matches (business logic is 1-to-1)
-    const existingMentorMatch = await Match.findOne({ where: { mentor_id, status: 'active' } });
-    if (existingMentorMatch) {
-      return res.status(400).json({ success: false, message: 'Mentor already has an active match' });
+    // Only graduands and emerging professionals get a mentor
+    const refusal = pairingRefusal(mentee);
+    if (refusal) {
+      return res.status(400).json({ success: false, message: refusal });
     }
 
+    // 2. A mentor can have many mentees; a mentee has one active mentor
     const existingMenteeMatch = await Match.findOne({ where: { mentee_id, status: 'active' } });
     if (existingMenteeMatch) {
       return res.status(400).json({ success: false, message: 'Mentee already has an active match' });
@@ -134,29 +136,28 @@ router.get('/unmatched', authMiddleware, adminOnly, async (req, res) => {
       attributes: ['mentor_id', 'mentee_id'],
       raw: true,
     });
-    const busyMentorIds = activeMatches.map((m) => m.mentor_id);
     const busyMenteeIds = activeMatches.map((m) => m.mentee_id);
+    const countByMentor = {};
+    for (const m of activeMatches) countByMentor[m.mentor_id] = (countByMentor[m.mentor_id] || 0) + 1;
 
-    // Active mentors without an active match
-    const mentorWhere = { status: 'active' };
-    if (busyMentorIds.length) mentorWhere.id = { [Op.notIn]: busyMentorIds };
-
-    const availableMentors = await Mentor.findAll({
-      where: mentorWhere,
+    // Every active mentor (a mentor can take several mentees), with how many they have now
+    const mentors = await Mentor.findAll({
+      where: { status: 'active' },
       include: [{
         model: User,
-        as: 'User', // ✅ Added alias for consistency
+        as: 'User',
         attributes: ['first_name', 'last_name', 'email'],
       }],
     });
+    const availableMentors = mentors.map((mentor) => ({ ...mentor.toJSON(), active_mentees: countByMentor[mentor.id] || 0 }));
 
-    // Approved/active mentees without an active match
-    const menteeWhere = { application_status: MATCHABLE_MENTEE_STATUSES, anonymised_at: null }; // closed accounts can't be matched
+    // Approved/active graduands and emerging professionals without an active match
+    const menteeWhere = { application_status: MATCHABLE_MENTEE_STATUSES, anonymised_at: null, applicant_status: PAIRED_TYPES }; // closed accounts can't be matched
     if (busyMenteeIds.length) menteeWhere.id = { [Op.notIn]: busyMenteeIds };
 
     const unmatchedMentees = await Mentee.findAll({
       where: menteeWhere,
-      attributes: ['id', 'first_name', 'last_name', 'email', 'goals', 'preferences']
+      attributes: ['id', 'first_name', 'last_name', 'email', 'goals', 'preferences', 'applicant_status']
     });
 
     res.json({
@@ -189,17 +190,13 @@ router.put('/:id', authMiddleware, adminOnly, async (req, res) => {
         return res.status(400).json({ success: false, message: 'Invalid match status' });
       }
 
-      // Re-activating must not create a second active match for either person
+      // Re-activating must not give the mentee a second active match (mentors can have many)
       if (status === 'active' && match.status !== 'active') {
         const conflict = await Match.findOne({
-          where: {
-            id: { [Op.ne]: match.id },
-            status: 'active',
-            [Op.or]: [{ mentor_id: match.mentor_id }, { mentee_id: match.mentee_id }],
-          },
+          where: { id: { [Op.ne]: match.id }, status: 'active', mentee_id: match.mentee_id },
         });
         if (conflict) {
-          return res.status(400).json({ success: false, message: 'Mentor or mentee already has another active match' });
+          return res.status(400).json({ success: false, message: 'This mentee already has another active match' });
         }
       }
       updates.status = status;

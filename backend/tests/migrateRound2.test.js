@@ -17,6 +17,7 @@ async function preRound2Db() {
   for (const t of INTERVIEW_TABLES) await qi.dropTable(t);
   for (const col of [...MENTEE_COLUMNS, ...FORM_COLUMNS]) await qi.removeColumn('mentees', col);
   await qi.removeColumn('cohorts', 'round2_deadline');
+  await qi.removeColumn('cohorts', 'programme_starts_on');
   return models;
 }
 
@@ -32,6 +33,7 @@ test('adds Round 2 columns and table; safe to run twice', async () => {
   const mentees = await qi.describeTable('mentees');
   for (const c of [...MENTEE_COLUMNS, ...FORM_COLUMNS]) assert.ok(mentees[c], `missing mentees.${c}`);
   assert.ok((await qi.describeTable('cohorts')).round2_deadline);
+  assert.ok((await qi.describeTable('cohorts')).programme_starts_on);
   assert.ok(await qi.describeTable('round2_documents'));
 });
 

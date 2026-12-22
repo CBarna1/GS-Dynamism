@@ -7,6 +7,7 @@ const Match = require('../models/Match');
 const Mentor = require('../models/Mentor');
 const User = require('../models/User');
 const ProgressEntry = require('../models/ProgressEntry');
+const { canHaveMentor, programmeWeek, programmeSchedule } = require('../lib/menteeTypes');
 
 const router = express.Router();
 
@@ -90,10 +91,22 @@ router.get('/dashboard', menteAuth, async (req, res) => {
       where: { mentee_id: menteeId, status: 'milestone_completed' } 
     }) || 0;
 
-    // 5. Build Response
+    // 5. Their programme: type, start date, current week and the sessions they take part in
+    const cohort = mentee.cohort_id ? await models.Cohort.findByPk(mentee.cohort_id) : null;
+    const programme = {
+      type: mentee.applicant_status,
+      cohort_number: cohort?.number ?? null,
+      starts_on: cohort?.programme_starts_on ?? null,
+      week: programmeWeek(cohort?.programme_starts_on),
+      has_mentor: canHaveMentor(mentee),
+      schedule: programmeSchedule(mentee.applicant_status),
+    };
+
+    // 6. Build Response
     res.json({
       success: true,
       data: {
+        programme,
         mentee,
         mentor: match?.Mentor || null,
         matchInfo: match || null,

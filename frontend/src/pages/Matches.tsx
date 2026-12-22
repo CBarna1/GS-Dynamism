@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../services/api';
+import { menteeTypeLabel } from '../utils/menteeTypes';
 
 interface Mentor {
   id: number;
@@ -9,6 +10,7 @@ interface Mentor {
   status?: string;
   user_id?: number;
   User?: { first_name: string; last_name: string; email: string };
+  active_mentees?: number;
 }
 
 interface Mentee {
@@ -17,6 +19,7 @@ interface Mentee {
   last_name?: string;
   goals?: string;
   application_status?: string;
+  applicant_status?: string | null;
 }
 
 interface Match {
@@ -62,10 +65,11 @@ function Matches() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [matchesRes, mentorsRes, menteesRes] = await Promise.all([
+      const [matchesRes, mentorsRes, menteesRes, pairableRes] = await Promise.all([
         api.get('/matches'),
         api.get('/mentors'),
         api.get('/mentees'),
+        api.get('/matches/unmatched'),
       ]);
 
       const enrichedMatches = (matchesRes.data.data || matchesRes.data).map((match: Match) => {
@@ -82,17 +86,11 @@ function Matches() {
         };
       });
 
-      // Only offer people who are not already in an active pairing
-      const activeMatches = enrichedMatches.filter((m: Match) => m.status === 'active');
-      const pairedMentorIds = new Set(activeMatches.map((m: Match) => m.mentor_id));
-      const pairedMenteeIds = new Set(activeMatches.map((m: Match) => m.mentee_id));
-
+      // Every active mentor (they can take several mentees); only graduands and
+      // emerging professionals without a mentor can be chosen as the mentee
       setMatches(enrichedMatches);
-      setMentors((mentorsRes.data.data || mentorsRes.data).filter((m: Mentor) =>
-        (m.status || '').toLowerCase() === 'active' && !pairedMentorIds.has(m.id)));
-      // Approved mentees become 'active' once they set their password; both can be matched
-      setMentees((menteesRes.data.data || menteesRes.data).filter((m: Mentee) =>
-        ['approved', 'active'].includes((m.application_status || '').toLowerCase()) && !pairedMenteeIds.has(m.id)));
+      setMentors(pairableRes.data.data.availableMentors);
+      setMentees(pairableRes.data.data.unmatchedMentees);
       setError('');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to load data');
@@ -304,6 +302,7 @@ function Matches() {
                       <option key={mentor.id} value={mentor.id}>
                         {mentor.first_name || mentor.User?.first_name} {mentor.last_name || mentor.User?.last_name}
                         {mentor.expertise_areas && ` — ${mentor.expertise_areas.split(',')[0]}`}
+                        {` (${mentor.active_mentees || 0} ${mentor.active_mentees === 1 ? 'mentee' : 'mentees'})`}
                       </option>
                     ))}
                   </select>
@@ -323,11 +322,12 @@ function Matches() {
                     <option value="">Choose a mentee...</option>
                     {mentees.map(mentee => (
                       <option key={mentee.id} value={mentee.id}>
-                        {mentee.first_name} {mentee.last_name}
+                        {mentee.first_name} {mentee.last_name} — {menteeTypeLabel(mentee.applicant_status)}
                       </option>
                     ))}
                   </select>
-                  {mentees.length === 0 && <p className="mt-2 text-sm text-red-500">No approved mentees available</p>}
+                  {mentees.length === 0 && <p className="mt-2 text-sm text-red-500">No mentees waiting for a mentor</p>}
+                  <p className="mt-2 text-xs text-gray-500">Only graduands and emerging professionals get a mentor. Students are not paired.</p>
                 </div>
               </div>
 
@@ -365,7 +365,7 @@ function Matches() {
                 >
                   <h3 className="font-medium mb-2" style={{ color: '#E8722E' }}>Match Preview</h3>
                   <div className="text-sm text-gray-700 space-y-1">
-                    <p><span className="font-medium">Mentor:</span> {mentors.find(m => m.id === parseInt(selectedMentor))?.first_name} {mentors.find(m => m.id === parseInt(selectedMentor))?.last_name}</p>
+                    <p><span className="font-medium">Mentor:</span> {mentors.find(m => m.id === parseInt(selectedMentor))?.User?.first_name} {mentors.find(m => m.id === parseInt(selectedMentor))?.User?.last_name}</p>
                     <p><span className="font-medium">Mentee:</span> {mentees.find(m => m.id === parseInt(selectedMentee))?.first_name} {mentees.find(m => m.id === parseInt(selectedMentee))?.last_name}</p>
                     <p><span className="font-medium">Date:</span> {new Date(matchDate).toLocaleDateString()}</p>
                   </div>

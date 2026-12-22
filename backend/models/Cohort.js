@@ -13,6 +13,7 @@ const Cohort = sequelize.define('Cohort', {
   ended_at: { type: DataTypes.DATE, allowNull: true },
   ended_by: { type: DataTypes.INTEGER, allowNull: true },
   round2_deadline: { type: DataTypes.DATE, allowNull: true }, // uploads allowed while now < deadline
+  programme_starts_on: { type: DataTypes.DATEONLY, allowNull: true }, // week 1 of the 12-week programme
 }, {
   tableName: 'cohorts',
   timestamps: true,

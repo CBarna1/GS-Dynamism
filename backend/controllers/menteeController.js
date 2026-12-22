@@ -3,6 +3,7 @@ const { Mentee, Mentor, User } = models;
 const { registerApplication } = require('../lib/applications');
 const { CohortError } = require('../lib/cohortService');
 const { assignCohort, listMenteesForAdmin, editableFields } = require('../lib/menteeCohorts');
+const { isMenteeType } = require('../lib/menteeTypes');
 
 /** PUT /api/mentees/cohort  { mentee_ids, cohort_id }: bulk-assign mentees to a cohort. */
 exports.assignCohort = async (req, res) => {
@@ -94,6 +95,9 @@ exports.updateMentee = async (req, res) => {
     if (!mentee) return res.status(404).json({ success: false, message: 'Mentee not found' });
     if (mentee.anonymised_at) {
       return res.status(409).json({ success: false, message: "This mentee's account has been closed" });
+    }
+    if (req.body.applicant_status !== undefined && !isMenteeType(req.body.applicant_status)) {
+      return res.status(400).json({ success: false, message: 'Choose a valid mentee type' });
     }
 
     // Round 2 applicants are decided on the Applications page (one path for decisions)
