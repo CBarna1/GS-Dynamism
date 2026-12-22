@@ -94,3 +94,14 @@ test('a new application starts at the Applied stage', async () => {
   const mentee = await registerApplication(m, fields('stage@x.com'), NOW);
   assert.equal((await m.Mentee.findByPk(mentee.id)).stage, 'applied');
 });
+
+test('the full form is saved with the application', async () => {
+  const answers = {
+    middle_name: 'Mary', gender: 'Female', phone: '0977', applicant_status: 'other', applicant_status_other: 'Intern',
+    year_of_study: 'Second Year', field_of_study: 'Law', background: 'Diploma', institution: 'ZCAS', location: 'Ndola, Zambia',
+    goals: 'Grow', guidance_areas: ['Networking', 'Public speaking'], weekly_time: '3–5 hours', has_internet: false, heard_about: 'Church',
+  };
+  const mentee = await registerApplication(m, fields('full@x.com', answers), NOW);
+  const saved = await m.Mentee.findByPk(mentee.id);
+  for (const [key, value] of Object.entries(answers)) assert.deepEqual(saved[key], value, key);
+});

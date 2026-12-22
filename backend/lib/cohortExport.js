@@ -1,11 +1,17 @@
 /** Board report: one row per mentee with cohort, latest match and activity counts. */
 const { Op } = require('sequelize');
 const { toCsv } = require('./csv');
+const { parseGuidanceAreas } = require('../models/Mentee');
+
+const APPLICANT_TYPES = { student: 'Student', graduand: 'Graduand/Graduate', emerging_professional: 'Emerging Professional' };
+const applicantType = (x) => (x.applicant_status === 'other' ? `Other: ${x.applicant_status_other || ''}`.trim() : APPLICANT_TYPES[x.applicant_status] || null);
+const yesNo = (value) => (value == null ? null : value ? 'Yes' : 'No');
 
 const EXPORT_COLUMNS = [
-  'Cohort', 'Mentee ID', 'First name', 'Last name', 'Email', 'Phone', 'Status',
-  'Priority re-applicant', 'Previous application ID', 'Applied on', 'Email verified',
-  'Background', 'Goals', 'Preferences', 'Mentor name', 'Mentor email', 'Matched on',
+  'Cohort', 'Mentee ID', 'First name', 'Middle name', 'Last name', 'Email', 'Phone', 'Gender',
+  'Applicant type', 'Year of study', 'Job or field of study', 'Highest education', 'University or college',
+  'Location', 'Motivation', 'Guidance areas', 'Weekly time', 'Internet access', 'Heard about us from', 'Status',
+  'Priority re-applicant', 'Previous application ID', 'Applied on', 'Email verified', 'Mentor name', 'Mentor email', 'Matched on',
   'Match status', 'Progress entries', 'Messages sent by mentee', 'Anonymised on',
   'Stage', 'CV submitted', 'Personal statement submitted', 'Interview date', 'Outcome',
 ];
@@ -67,17 +73,27 @@ async function buildCohortExport(models, cohortId) {
       x.cohort_id ? cohortNumber.get(x.cohort_id) : null,
       x.id,
       personal(x.first_name),
+      personal(x.middle_name),
       personal(x.last_name),
       personal(x.email),
       personal(x.phone),
+      personal(x.gender),
+      applicantType(x),
+      personal(x.year_of_study),
+      personal(x.field_of_study),
+      personal(x.background),
+      personal(x.institution),
+      personal(x.location),
+      personal(x.goals),
+      personal((parseGuidanceAreas(x.guidance_areas) || []).join('; ') || null),
+      personal(x.weekly_time),
+      personal(yesNo(x.has_internet)),
+      personal(x.heard_about),
       x.application_status,
       Boolean(x.priority),
       x.previous_application_id,
       x.created_at ? new Date(x.created_at) : null,
       Boolean(x.email_verified),
-      personal(x.background),
-      personal(x.goals),
-      personal(x.preferences),
       mentorUser ? `${mentorUser.first_name} ${mentorUser.last_name}` : null,
       mentorUser ? mentorUser.email : null,
       match?.match_date ? new Date(match.match_date) : null,

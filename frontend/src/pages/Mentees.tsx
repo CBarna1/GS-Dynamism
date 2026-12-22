@@ -1,4 +1,6 @@
 import React, { useEffect, useState, Fragment, useContext } from 'react';
+import ApplicationAnswers from '../components/applications/ApplicationAnswers';
+import type { StoredAnswers } from '../utils/applicationForm';
 import { Dialog, Transition } from '@headlessui/react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
@@ -460,7 +462,7 @@ const Mentees = () => {
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/5">Email</th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-24">Cohort</th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/6">Status</th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/5">Goals</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/5">Motivation</th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-1/5">Actions</th>
                       </tr>
                     </thead>
@@ -564,7 +566,7 @@ const Mentees = () => {
                       </span>
                     </div>
                     <div className="mb-4">
-                      <p className="text-xs text-gray-500">Goals</p>
+                      <p className="text-xs text-gray-500">Motivation</p>
                       <p className="text-sm text-gray-900 line-clamp-2">
                         {mentee.anonymised_at ? '—' : mentee.goals || 'N/A'}
                       </p>
@@ -653,19 +655,7 @@ const Mentees = () => {
                             </div>
                           </div>
 
-                          {selectedMentee.background && (
-                            <div>
-                              <p className="text-xs text-gray-500 mb-1">Background</p>
-                              <p className="text-sm text-gray-800">{selectedMentee.background}</p>
-                            </div>
-                          )}
-
-                          {selectedMentee.goals && (
-                            <div>
-                              <p className="text-xs text-gray-500 mb-1">Goals</p>
-                              <p className="text-sm text-gray-800">{selectedMentee.goals}</p>
-                            </div>
-                          )}
+                          <ApplicationAnswers answers={selectedMentee as unknown as StoredAnswers} />
 
                           {selectedMentee.preferences && (
                             <div>

@@ -1,6 +1,8 @@
 /**
  * Round 2 migration (safe to re-run; runs on startup via lib/prepareDatabase.js):
  *  - adds stage / round2_token_hash / outcome_notified_at to `mentees`
+ *  - adds the application form columns to `mentees` (middle_name ... heard_about)
+ *  - creates the editable apply_whatsapp_link content field
  *  - adds round2_deadline to `cohorts`
  *  - creates `round2_documents`, and the interview tables (panelists, interviews, interview_panelists, interview_reminders)
  *  - puts undecided applicants of cohorts that have not ended at the Applied stage
@@ -11,6 +13,19 @@ const MENTEE_COLUMNS = {
   stage: { type: DataTypes.STRING(32), allowNull: true },
   round2_token_hash: { type: DataTypes.STRING(64), allowNull: true },
   outcome_notified_at: { type: DataTypes.DATE, allowNull: true },
+  // Application form
+  middle_name: { type: DataTypes.STRING(255), allowNull: true },
+  gender: { type: DataTypes.STRING(32), allowNull: true },
+  applicant_status: { type: DataTypes.STRING(32), allowNull: true },
+  applicant_status_other: { type: DataTypes.STRING(255), allowNull: true },
+  year_of_study: { type: DataTypes.STRING(255), allowNull: true },
+  field_of_study: { type: DataTypes.STRING(255), allowNull: true },
+  institution: { type: DataTypes.STRING(255), allowNull: true },
+  location: { type: DataTypes.STRING(255), allowNull: true },
+  guidance_areas: { type: DataTypes.TEXT, allowNull: true },
+  weekly_time: { type: DataTypes.STRING(32), allowNull: true },
+  has_internet: { type: DataTypes.BOOLEAN, allowNull: true },
+  heard_about: { type: DataTypes.STRING(255), allowNull: true },
 };
 
 async function addMissing(qi, table, columns, log) {
@@ -32,6 +47,21 @@ async function migrateRound2({ sequelize, models, log = console.log }) {
   await models.Round2Document.sync();
   // Interviews (part 2): create-if-missing, never altered by sync
   for (const name of ['Panelist', 'Interview', 'InterviewPanelist', 'InterviewReminder']) await models[name].sync();
+  // Editable link shown after applying (the Google form's "Stay Connected" step)
+  if (tables.includes('content_management')) {
+    const [, created] = await models.Content.findOrCreate({
+      where: { key: 'apply_whatsapp_link' },
+      defaults: {
+        title: 'Applicants WhatsApp Group Link',
+        content_type: 'text',
+        value: 'https://chat.whatsapp.com/KEJ6AoKAdji91iWY8la7gD',
+        section: 'apply',
+        page: 'apply',
+        description: 'Shown after someone applies. Leave empty to hide the WhatsApp step.',
+      },
+    });
+    if (created) log('Created apply_whatsapp_link content field');
+  }
   if (!tables.includes('cohorts') || !(await qi.describeTable('mentees')).cohort_id) return;
 
   const running = (await models.Cohort.findAll({ where: { ended_at: null }, attributes: ['id'], raw: true })).map((c) => c.id);

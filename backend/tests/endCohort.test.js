@@ -32,7 +32,9 @@ beforeEach(async () => {
   c7 = await m.Cohort.create({ number: 7, applications_open_at: new Date('2027-06-01'), applications_close_at: new Date('2027-07-31') });
   jane = await m.Mentee.create({
     first_name: 'Jane', last_name: 'Doe', email: 'jane@x.com', email_hash: emailHash('jane@x.com'), phone: '0977',
-    background: 'b', goals: 'g', preferences: 'p', password_hash: 'hash', verification_token: 't',
+    background: 'b', goals: 'g', preferences: 'p', password_hash: 'hash', middle_name: 'M', gender: 'Female', applicant_status: 'other',
+    applicant_status_other: 'Intern', year_of_study: 'First Year', field_of_study: 'Law', institution: 'UNZA', location: 'Lusaka',
+    guidance_areas: ['Networking'], weekly_time: '1–2 hours', has_internet: true, heard_about: 'Website', verification_token: 't',
     verification_token_expires: NOW, email_verified: true, application_status: 'active', cohort_id: c6.id,
   });
   sam = await m.Mentee.create({ first_name: 'Sam', last_name: 'Lee', email: 'sam@x.com', application_status: 'rejected', cohort_id: c6.id, priority: true, previous_application_id: 1 });
@@ -63,13 +65,16 @@ test('anonymises the cohort and keeps what was shared', async () => {
   assert.equal(jane.first_name, 'Former');
   assert.equal(jane.last_name, 'mentee (Cohort 6)');
   assert.equal(jane.email, `former-mentee-${jane.id}@anonymised.invalid`);
-  for (const f of ['phone', 'background', 'goals', 'preferences', 'password_hash', 'verification_token', 'verification_token_expires']) {
+  for (const f of ['phone', 'background', 'goals', 'preferences', 'password_hash', 'verification_token', 'verification_token_expires',
+    'middle_name', 'gender', 'applicant_status_other', 'year_of_study', 'field_of_study', 'institution', 'location', 'guidance_areas',
+    'weekly_time', 'has_internet', 'heard_about']) {
     assert.equal(jane[f], null, `${f} should be erased`);
   }
   assert.equal(jane.email_verified, false);
   assert.equal(new Date(jane.anonymised_at).getTime(), NOW.getTime());
   assert.equal(jane.email_hash, emailHash('jane@x.com'));
   assert.equal(jane.application_status, 'active');
+  assert.equal(jane.applicant_status, 'other', 'the applicant type stays for reports');
   assert.equal(jane.cohort_id, c6.id);
 
   await sam.reload();

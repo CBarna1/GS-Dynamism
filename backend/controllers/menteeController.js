@@ -21,6 +21,7 @@ const emailService = require('../services/emailService');
 const { approveMentee } = require('../lib/approval');
 const { deleteMenteeDocuments } = require('../lib/round2');
 const { verifyCaptcha } = require('../utils/captcha');
+const { validateApplication } = require('../lib/applicationForm');
 
 // Helper for token generation
 
@@ -57,19 +58,15 @@ exports.getMenteeById = async (req, res) => {
  */
 exports.createMentee = async (req, res) => {
   try {
-    const { first_name, last_name, email, phone, background, goals, preferences, captcha_token, captcha_answer } = req.body;
-
-    // Validate required fields
-    if (!first_name || !last_name || !email) {
-      return res.status(400).json({ success: false, message: 'First name, last name, and email are required.' });
-    }
-
+    const { captcha_token, captcha_answer } = req.body;
     if (!verifyCaptcha(captcha_token, captcha_answer)) {
       return res.status(400).json({ success: false, message: 'Incorrect or expired captcha answer. Please try again.' });
     }
 
+    // Every question of the application form, checked and cleaned (throws a 400 CohortError)
+    const fields = validateApplication(req.body);
     // Cohort intake: must be open; tags the cohort and flags rejected re-applicants
-    const mentee = await registerApplication(models, { first_name, last_name, email, phone, background, goals, preferences });
+    const mentee = await registerApplication(models, fields);
 
     res.status(201).json({
       success: true,

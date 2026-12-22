@@ -1,4 +1,5 @@
 /** Helpers for the admin Applications page and the applicant's Round 2 upload page. */
+import type { StoredAnswers } from './applicationForm';
 
 export type Stage = 'applied' | 'shortlisted' | 'documents_submitted' | 'interview_scheduled' | 'accepted' | 'not_accepted';
 export type TabKey = 'applied' | 'shortlisted' | 'documents' | 'interview' | 'decided';
@@ -11,7 +12,7 @@ export interface ApplicationDocument {
   updated_at: string;
 }
 
-export interface ApplicationRow {
+export interface ApplicationRow extends StoredAnswers {
   id: number;
   first_name: string;
   last_name: string;
