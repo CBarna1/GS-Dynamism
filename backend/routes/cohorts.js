@@ -59,6 +59,11 @@ router.put('/:id/round2-deadline', admin, handle((req) => {
   return svc.setRound2Deadline(models, req.params.id, raw === null || raw === '' ? null : new Date(raw));
 }));
 
+router.put('/:id/programme-start', admin, handle((req) => {
+  const raw = req.body?.starts_on;
+  return svc.setProgrammeStart(models, req.params.id, raw === null || raw === '' || raw === undefined ? null : raw);
+}));
+
 router.post('/:id/reopen', admin, handle((req) => reopenCohort(models, req.params.id)));
 
 router.get('/:id/summary', admin, handle((req) => cohortSummary(models, req.params.id)));

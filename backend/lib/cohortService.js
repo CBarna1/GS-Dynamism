@@ -57,6 +57,7 @@ async function listCohorts(models, now = new Date()) {
       applications_open_at: c.applications_open_at,
       applications_close_at: c.applications_close_at,
       ended_at: c.ended_at,
+      programme_starts_on: c.programme_starts_on,
       mentee_count: inCohort.length,
       matched_count: inCohort.filter((x) => matched.has(x.id)).length,
       priority_count: inCohort.filter((x) => x.priority && x.application_status === 'pending').length,
@@ -117,7 +118,19 @@ async function setRound2Deadline(models, cohortId, deadline) {
   return { round2_deadline: deadline };
 }
 
+/** Week 1 of the programme ('YYYY-MM-DD'); null clears it. */
+async function setProgrammeStart(models, cohortId, startsOn) {
+  const cohort = await findCohort(models, cohortId);
+  if (startsOn !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(String(startsOn)) || Number.isNaN(Date.parse(startsOn)))) {
+    throw new CohortError(400, 'Choose a valid start date');
+  }
+  if (cohort.ended_at) throw new CohortError(409, `Cohort ${cohort.number} has ended`);
+  await cohort.update({ programme_starts_on: startsOn });
+  return { programme_starts_on: startsOn };
+}
+
 module.exports = {
+  setProgrammeStart,
   setRound2Deadline,
   CohortError,
   listCohorts,

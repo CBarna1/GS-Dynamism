@@ -14,8 +14,8 @@ before(async () => {
   m = await freshDb();
   const u = await m.User.create({ first_name: 'Tom', last_name: 'M', email: 'tom@x.com', password_hash: 'x', role: 'mentor' });
   mentor = await m.Mentor.create({ user_id: u.id, status: 'active' });
-  open = await m.Mentee.create({ first_name: 'Open', last_name: 'A', email: 'open@x.com', application_status: 'approved' });
-  gone = await m.Mentee.create({ first_name: 'Former', last_name: 'mentee (Cohort 6)', email: 'former-mentee-2@anonymised.invalid', application_status: 'approved', anonymised_at: new Date() });
+  open = await m.Mentee.create({ first_name: 'Open', last_name: 'A', email: 'open@x.com', application_status: 'approved', applicant_status: 'graduand' });
+  gone = await m.Mentee.create({ first_name: 'Former', last_name: 'mentee (Cohort 6)', email: 'former-mentee-2@anonymised.invalid', application_status: 'approved', applicant_status: 'graduand', anonymised_at: new Date() });
   app = await startApp((a) => a.use('/api/matches', require('../routes/matches')));
 });
 after(() => app.close());

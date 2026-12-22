@@ -3,6 +3,7 @@ import { useState, useEffect, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import axios from 'axios';
+import { menteeTypeLabel } from '../../utils/menteeTypes';
 
 interface Mentor {
   id: number;
@@ -34,6 +35,7 @@ interface Mentee {
   phone: string;
   goals: string;
   background: string;
+  applicant_status?: string | null;
 }
 
 interface Match {
@@ -335,6 +337,7 @@ function MentorPortal() {
                       <h3 className="text-lg font-semibold text-gray-900">
                         {match.Mentee?.first_name} {match.Mentee?.last_name}
                       </h3>
+                      <p className="text-orange-600 text-xs font-semibold uppercase tracking-wide mt-1">{menteeTypeLabel(match.Mentee?.applicant_status)}</p>
                       <p className="text-gray-600 text-sm mt-1">{match.Mentee?.email}</p>
                       {match.Mentee?.phone && (
                         <p className="text-gray-600 text-sm">{match.Mentee.phone}</p>
