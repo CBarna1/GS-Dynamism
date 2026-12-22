@@ -4,17 +4,13 @@ import ApplicationCountdown from '../components/ApplicationCountdown';
 import MathCaptcha, { type MathCaptchaHandle } from '../components/MathCaptcha';
 import api from '../services/api';
 import { SEOHelmet } from '../hooks/useSEO';
+import { emptyForm, toPayload, type ApplicationFormState } from '../utils/applicationForm';
+import { ChoiceQuestion, GuidanceQuestion, TextQuestion, type SetAnswer } from '../components/apply/Questions';
+import { inputBlur, inputClass, inputFocus } from '../components/apply/inputStyle';
+import { errorMessage } from '../components/cohorts/ui';
 
 const ApplyPage = () => {
-  const [formData, setFormData] = useState({
-    first_name: '',
-    last_name: '',
-    email: '',
-    phone: '',
-    background: '',
-    goals: '',
-    preferences: ''
-  });
+  const [form, setForm] = useState<ApplicationFormState>(emptyForm);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -42,8 +38,8 @@ const ApplyPage = () => {
   // useCallback: the countdown's effect depends on this function
   const openNow = useCallback(() => setIntake(prev => (prev ? { ...prev, state: 'open' } : prev)), []);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+  const set: SetAnswer = (name, value) => {
+    setForm(prev => ({ ...prev, [name]: value }));
     setError('');
   };
 
@@ -54,13 +50,7 @@ const ApplyPage = () => {
 
     try {
       const response = await api.post('/mentees', {
-        first_name: formData.first_name,
-        last_name: formData.last_name,
-        email: formData.email,
-        phone: formData.phone,
-        background: formData.background,
-        goals: formData.goals,
-        preferences: formData.preferences,
+        ...toPayload(form),
         captcha_token: captchaToken,
         captcha_answer: captchaAnswer,
       });
@@ -68,28 +58,14 @@ const ApplyPage = () => {
       if (response.data.success) {
         setSubmitted(true);
       }
-    } catch (err: any) {
-      const errorMsg = err.response?.data?.message ||
-                       err.response?.data?.error ||
-                       'Something went wrong. Please try again.';
-      setError(errorMsg);
+    } catch (err) {
+      setError(errorMessage(err, 'Something went wrong. Please try again.'));
       captchaRef.current?.refresh();
     } finally {
       setLoading(false);
     }
   };
 
-  // Focus/blur handlers for orange border on inputs
-  const inputFocus = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    e.target.style.borderColor = '#FF9148';
-    e.target.style.boxShadow = '0 0 0 3px rgba(255, 145, 72, 0.15)';
-  };
-  const inputBlur = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    e.target.style.borderColor = '#d1d5db';
-    e.target.style.boxShadow = 'none';
-  };
-
-  const inputClass = "w-full px-4 py-3 border border-gray-300 rounded-lg outline-none transition text-gray-800 placeholder-gray-400";
 
   if (submitted) {
     return (
@@ -115,10 +91,27 @@ const ApplyPage = () => {
                 Application Submitted!
               </h2>
               <p className="text-gray-600 mb-6">
-                Thank you, <span className="font-semibold text-gray-800">{formData.first_name}</span>! We'll review
+                Thank you, <span className="font-semibold text-gray-800">{form.first_name}</span>! We'll review
                 your application and email you at{' '}
-                <span className="font-semibold text-gray-800">{formData.email}</span>.
+                <span className="font-semibold text-gray-800">{form.email}</span>.
               </p>
+              {content.apply_whatsapp_link && (
+                <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 text-left">
+                  <p className="font-semibold text-gray-800 mb-1">Final step: stay connected</p>
+                  <p className="text-sm text-gray-600 mb-3">
+                    Join our general WhatsApp group for updates, announcements and guidance while we review applications.
+                    Joining the group does not affect the outcome of your application.
+                  </p>
+                  <a
+                    href={content.apply_whatsapp_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700"
+                  >
+                    Join the WhatsApp group
+                  </a>
+                </div>
+              )}
               <button
                 onClick={() => window.location.href = '/'}
                 className="w-full text-white py-3 rounded-lg font-semibold transition"
@@ -198,127 +191,27 @@ const ApplyPage = () => {
               </div>
             )}
 
-            {/* Name Row */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  First Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="first_name"
-                  required
-                  value={formData.first_name}
-                  onChange={handleChange}
-                  onFocus={inputFocus}
-                  onBlur={inputBlur}
-                  className={inputClass}
-                  placeholder="John"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Last Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="last_name"
-                  required
-                  value={formData.last_name}
-                  onChange={handleChange}
-                  onFocus={inputFocus}
-                  onBlur={inputBlur}
-                  className={inputClass}
-                  placeholder="Doe"
-                />
-              </div>
-            </div>
+            <p className="text-sm text-gray-500">
+              Kindly complete this application with accurate information. Questions marked <span className="text-red-500">*</span> are required.
+            </p>
 
-            {/* Email */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Email Address <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="email"
-                name="email"
-                required
-                value={formData.email}
-                onChange={handleChange}
-                onFocus={inputFocus}
-                onBlur={inputBlur}
-                className={inputClass}
-                placeholder="john.doe@example.com"
-              />
-            </div>
-
-            {/* Phone */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Phone Number <span className="text-gray-400 text-xs">(Optional)</span>
-              </label>
-              <input
-                type="tel"
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
-                onFocus={inputFocus}
-                onBlur={inputBlur}
-                className={inputClass}
-                placeholder="+260 97 000 0000"
-              />
-            </div>
-
-            {/* Background */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Educational / Professional Background <span className="text-gray-400 text-xs">(Optional)</span>
-              </label>
-              <textarea
-                name="background"
-                rows={4}
-                value={formData.background}
-                onChange={handleChange}
-                onFocus={inputFocus}
-                onBlur={inputBlur}
-                className={`${inputClass} resize-none`}
-                placeholder="Tell us about your education and experience..."
-              />
-            </div>
-
-            {/* Goals */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Mentorship Goals <span className="text-gray-400 text-xs">(Optional)</span>
-              </label>
-              <textarea
-                name="goals"
-                rows={4}
-                value={formData.goals}
-                onChange={handleChange}
-                onFocus={inputFocus}
-                onBlur={inputBlur}
-                className={`${inputClass} resize-none`}
-                placeholder="What do you hope to achieve?"
-              />
-            </div>
-
-            {/* Preferences */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Mentor Preferences <span className="text-gray-400 text-xs">(Optional)</span>
-              </label>
-              <textarea
-                name="preferences"
-                rows={3}
-                value={formData.preferences}
-                onChange={handleChange}
-                onFocus={inputFocus}
-                onBlur={inputBlur}
-                className={`${inputClass} resize-none`}
-                placeholder="Any specific industry or skill set?"
-              />
-            </div>
+            <TextQuestion name="first_name" form={form} set={set} required autoComplete="given-name" />
+            <TextQuestion name="middle_name" form={form} set={set} autoComplete="additional-name" />
+            <TextQuestion name="last_name" form={form} set={set} required autoComplete="family-name" />
+            <ChoiceQuestion name="gender" form={form} set={set} />
+            <TextQuestion name="phone" form={form} set={set} required type="tel" autoComplete="tel" placeholder="+260 97 000 0000" />
+            <TextQuestion name="email" form={form} set={set} required type="email" autoComplete="email" />
+            <ChoiceQuestion name="applicant_status" form={form} set={set} />
+            <ChoiceQuestion name="year_of_study" form={form} set={set} />
+            <TextQuestion name="field_of_study" form={form} set={set} required />
+            <TextQuestion name="background" form={form} set={set} required long />
+            <ChoiceQuestion name="institution" form={form} set={set} />
+            <TextQuestion name="location" form={form} set={set} required placeholder="Lusaka, Zambia" />
+            <TextQuestion name="goals" form={form} set={set} required long />
+            <GuidanceQuestion form={form} set={set} />
+            <ChoiceQuestion name="weekly_time" form={form} set={set} />
+            <ChoiceQuestion name="has_internet" form={form} set={set} />
+            <ChoiceQuestion name="heard_about" form={form} set={set} />
 
             {/* Captcha */}
             <MathCaptcha

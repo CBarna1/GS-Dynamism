@@ -3,15 +3,17 @@ const assert = require('node:assert/strict');
 const { freshDb } = require('./helpers/testDb');
 const { buildCohortExport, exportFilename, EXPORT_COLUMNS } = require('../lib/cohortExport');
 
-const HEADER = 'Cohort,Mentee ID,First name,Last name,Email,Phone,Status,Priority re-applicant,Previous application ID,Applied on,Email verified,Background,Goals,Preferences,Mentor name,Mentor email,Matched on,Match status,Progress entries,Messages sent by mentee,Anonymised on,Stage,CV submitted,Personal statement submitted,Interview date,Outcome';
+const HEADER = 'Cohort,Mentee ID,First name,Middle name,Last name,Email,Phone,Gender,Applicant type,Year of study,Job or field of study,Highest education,University or college,Location,Motivation,Guidance areas,Weekly time,Internet access,Heard about us from,Status,Priority re-applicant,Previous application ID,Applied on,Email verified,Mentor name,Mentor email,Matched on,Match status,Progress entries,Messages sent by mentee,Anonymised on,Stage,CV submitted,Personal statement submitted,Interview date,Outcome';
 
 let m;
 let c6;
 let jane;
 let gone;
 
-/** Parse our own CSV output (no quoted newlines in these fixtures). */
-const parse = (csv) => csv.slice(1).trim().split('\r\n').map((l) => l.split(','));
+/** Parse our own CSV output: quoted fields may hold commas and doubled quotes (no quoted newlines in these fixtures). */
+const splitLine = (line) => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)]
+  .map(([, cell]) => (cell.startsWith('"') ? cell.slice(1, -1).replace(/""/g, '"') : cell));
+const parse = (csv) => csv.slice(1).trim().split('\r\n').map(splitLine);
 
 before(async () => {
   m = await freshDb();
@@ -54,6 +56,24 @@ test('one row per mentee in the cohort, latest match, counts', async () => {
   assert.equal(col('Progress entries'), '2');
   assert.equal(col('Messages sent by mentee'), '1');
   assert.equal(col('Priority re-applicant'), 'No');
+});
+
+test('the application answers have a column each', async () => {
+  await jane.update({ middle_name: 'Mary', gender: 'Female', applicant_status: 'emerging_professional', year_of_study: 'Not Applicable',
+    field_of_study: 'Banking', background: 'Degree', institution: 'UNZA', location: 'Lusaka, Zambia', goals: 'Grow',
+    guidance_areas: ['Networking', 'Public speaking'], weekly_time: '1–2 hours', has_internet: true, heard_about: 'Website' });
+  const other = await m.Mentee.create({ first_name: 'O', last_name: 'T', email: 'answers-other@x.com', cohort_id: c6.id, applicant_status: 'other', applicant_status_other: 'Intern' });
+  const rows = parse((await buildCohortExport(m, c6.id)).csv).slice(1);
+  const col = (id, name) => rows.find((x) => x[1] === String(id))[EXPORT_COLUMNS.indexOf(name)];
+  assert.equal(col(jane.id, 'Middle name'), 'Mary');
+  assert.equal(col(jane.id, 'Applicant type'), 'Emerging Professional');
+  assert.equal(col(jane.id, 'Highest education'), 'Degree');
+  assert.equal(col(jane.id, 'Motivation'), 'Grow');
+  assert.equal(col(jane.id, 'Guidance areas'), 'Networking; Public speaking');
+  assert.equal(col(jane.id, 'Internet access'), 'Yes');
+  assert.equal(col(other.id, 'Applicant type'), 'Other: Intern');
+  assert.equal(col(other.id, 'Internet access'), '');
+  await other.destroy();
 });
 
 test('anonymised mentee: personal cells empty, counts and date kept', async () => {

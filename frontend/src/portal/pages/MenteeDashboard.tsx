@@ -313,7 +313,7 @@ function MenteeDashboard() {
               )}
               {data.mentee.goals && (
                 <div>
-                  <p className="text-sm text-gray-600">Goals</p>
+                  <p className="text-sm text-gray-600">Why I applied</p>
                   <p className="text-gray-700 text-sm">{data.mentee.goals}</p>
                 </div>
               )}

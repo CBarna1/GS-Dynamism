@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
+import ApplicationAnswers from '../components/applications/ApplicationAnswers';
 import api from '../services/api';
 import { downloadFile } from '../utils/download';
 import { isoToLocalInput, localInputToIso, type CohortRow } from '../utils/cohorts';
@@ -348,9 +349,7 @@ export default function Applications() {
                             <td />
                             <td colSpan={5} className="space-y-2 px-4 py-4 text-gray-700">
                               {row.phone && <p><span className="font-medium">Phone:</span> {row.phone}</p>}
-                              <p><span className="font-medium">Background:</span> {row.background || '—'}</p>
-                              <p><span className="font-medium">Goals:</span> {row.goals || '—'}</p>
-                              <p><span className="font-medium">Preferences:</span> {row.preferences || '—'}</p>
+                              <ApplicationAnswers answers={row} />
                               <p className="text-xs text-gray-500">Applied {new Date(row.created_at).toLocaleDateString('en-GB')}</p>
                             </td>
                           </tr>

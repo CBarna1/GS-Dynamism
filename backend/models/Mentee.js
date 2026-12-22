@@ -1,6 +1,12 @@
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/db');
 
+/** guidance_areas is stored as a JSON array of strings. */
+function parseGuidanceAreas(raw) {
+  if (raw == null) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
 const Mentee = sequelize.define('Mentee', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   first_name: { type: DataTypes.STRING, allowNull: false },
@@ -28,6 +34,26 @@ const Mentee = sequelize.define('Mentee', {
   stage: { type: DataTypes.STRING(32), allowNull: true },
   round2_token_hash: { type: DataTypes.STRING(64), allowNull: true },
   outcome_notified_at: { type: DataTypes.DATE, allowNull: true },
+  // Application form (added by scripts/migrateRound2.js on existing databases).
+  // background = highest level of education, goals = motivation for applying.
+  middle_name: { type: DataTypes.STRING(255), allowNull: true },
+  gender: { type: DataTypes.STRING(32), allowNull: true },
+  // student | graduand | emerging_professional | other (then applicant_status_other says what)
+  applicant_status: { type: DataTypes.STRING(32), allowNull: true },
+  applicant_status_other: { type: DataTypes.STRING(255), allowNull: true },
+  year_of_study: { type: DataTypes.STRING(255), allowNull: true },
+  field_of_study: { type: DataTypes.STRING(255), allowNull: true },
+  institution: { type: DataTypes.STRING(255), allowNull: true },
+  location: { type: DataTypes.STRING(255), allowNull: true },
+  guidance_areas: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    get() { return parseGuidanceAreas(this.getDataValue('guidance_areas')); },
+    set(value) { this.setDataValue('guidance_areas', value == null ? null : JSON.stringify(value)); },
+  },
+  weekly_time: { type: DataTypes.STRING(32), allowNull: true },
+  has_internet: { type: DataTypes.BOOLEAN, allowNull: true },
+  heard_about: { type: DataTypes.STRING(255), allowNull: true },
 }, {
   tableName: 'mentees',
   indexes: [{ fields: ['email_hash'] }],
@@ -42,5 +68,7 @@ Mentee.associate = (models) => {
   Mentee.hasMany(models.Round2Document, { foreignKey: 'mentee_id', as: 'Documents', constraints: false });
   Mentee.hasOne(models.Interview, { foreignKey: 'mentee_id', as: 'Interview', constraints: false });
 };
+
+Mentee.parseGuidanceAreas = parseGuidanceAreas;
 
 module.exports = Mentee;
