@@ -4,10 +4,10 @@ const { freshDb } = require('./helpers/testDb');
 const { migrateRound2 } = require('../scripts/migrateRound2');
 const { prepareDatabase } = require('../lib/prepareDatabase');
 
-const INTERVIEW_TABLES = ['panelists', 'interviews', 'interview_panelists', 'interview_reminders'];
+const INTERVIEW_TABLES = ['panelists', 'interviews', 'interview_panelists', 'interview_reminders', 'challenges', 'challenge_submissions', 'supervisor_reports'];
 const MENTEE_COLUMNS = ['stage', 'round2_token_hash', 'outcome_notified_at'];
 const FORM_COLUMNS = ['middle_name', 'gender', 'applicant_status', 'applicant_status_other', 'year_of_study', 'field_of_study',
-  'institution', 'location', 'guidance_areas', 'weekly_time', 'has_internet', 'heard_about'];
+  'institution', 'location', 'guidance_areas', 'weekly_time', 'has_internet', 'heard_about', 'supervisor_id', 'graduated_at'];
 
 /** A database shaped like production before Round 2: no stage/token columns, no documents table. */
 async function preRound2Db() {
@@ -35,6 +35,7 @@ test('adds Round 2 columns and table; safe to run twice', async () => {
   assert.ok((await qi.describeTable('cohorts')).round2_deadline);
   assert.ok((await qi.describeTable('cohorts')).programme_starts_on);
   assert.ok(await qi.describeTable('round2_documents'));
+  for (const t of INTERVIEW_TABLES) assert.ok(await qi.describeTable(t), `missing ${t}`);
 });
 
 test('backfill: only undecided applicants in cohorts that have not ended become Applied', async () => {

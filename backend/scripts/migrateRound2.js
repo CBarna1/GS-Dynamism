@@ -5,6 +5,8 @@
  *  - creates the editable apply_whatsapp_link content field
  *  - adds round2_deadline and programme_starts_on to `cohorts`
  *  - creates `round2_documents`, and the interview tables (panelists, interviews, interview_panelists, interview_reminders)
+ *  - adds supervisor_id / graduated_at to `mentees`, creates challenges, challenge_submissions, supervisor_reports,
+ *    and adds 'supervisor' to users.role
  *  - puts undecided applicants of cohorts that have not ended at the Applied stage
  */
 const { DataTypes, Op } = require('sequelize');
@@ -26,6 +28,9 @@ const MENTEE_COLUMNS = {
   weekly_time: { type: DataTypes.STRING(32), allowNull: true },
   has_internet: { type: DataTypes.BOOLEAN, allowNull: true },
   heard_about: { type: DataTypes.STRING(255), allowNull: true },
+  // Programme
+  supervisor_id: { type: DataTypes.INTEGER, allowNull: true },
+  graduated_at: { type: DataTypes.DATE, allowNull: true },
 };
 
 async function addMissing(qi, table, columns, log) {
@@ -52,6 +57,15 @@ async function migrateRound2({ sequelize, models, log = console.log }) {
   await models.Round2Document.sync();
   // Interviews (part 2): create-if-missing, never altered by sync
   for (const name of ['Panelist', 'Interview', 'InterviewPanelist', 'InterviewReminder']) await models[name].sync();
+  // Challenges and supervisors
+  for (const name of ['Challenge', 'ChallengeSubmission', 'SupervisorReport']) await models[name].sync();
+  if (tables.includes('users')) {
+    const role = (await qi.describeTable('users')).role;
+    if (role && /^enum/i.test(role.type) && !/supervisor/i.test(role.type)) {
+      await qi.changeColumn('users', 'role', { type: DataTypes.ENUM('admin', 'mentor', 'mentee', 'supervisor'), allowNull: false });
+      log('Added the supervisor role to users.role');
+    }
+  }
   // Editable link shown after applying (the Google form's "Stay Connected" step)
   if (tables.includes('content_management')) {
     const [, created] = await models.Content.findOrCreate({

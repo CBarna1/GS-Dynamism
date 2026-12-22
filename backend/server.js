@@ -53,6 +53,8 @@ app.use('/api/content', require('./routes/content'));
 app.use('/api/contact', require('./routes/contact'));
 app.use('/api/mentor-applications', require('./routes/mentorApplications'));
 app.use('/api/mentor-portal', require('./routes/mentorPortal'));
+app.use('/api/challenges', require('./routes/challenges'));
+app.use('/api/supervisors', require('./routes/supervisors'));
 app.use('/api/messages', require('./routes/messages'));
 app.use('/api/captcha', require('./routes/captcha'));
 app.use('/api/blog', require('./routes/blog'));

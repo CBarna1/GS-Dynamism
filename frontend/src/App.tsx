@@ -25,6 +25,8 @@ import Graduation from './pages/Graduation';
 import Matches from './pages/Matches';
 import Mentees from './pages/Mentees';
 import Cohorts from './pages/Cohorts';
+import Challenges from './pages/Challenges';
+import Supervisors from './pages/Supervisors';
 import Applications from './pages/Applications';
 import Round2Upload from './pages/Round2Upload';
 import Mentors from './pages/Mentors';
@@ -163,6 +165,16 @@ function SiteRoutes({ pathname }: { pathname: string }) {
         <Route path="/applications" element={
           <ProtectedRoute requiredRole="admin">
             <AdminLayout><Applications /></AdminLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/challenges" element={
+          <ProtectedRoute requiredRole="admin">
+            <AdminLayout><Challenges /></AdminLayout>
+          </ProtectedRoute>
+        } />
+        <Route path="/supervisors" element={
+          <ProtectedRoute requiredRole="admin">
+            <AdminLayout><Supervisors /></AdminLayout>
           </ProtectedRoute>
         } />
         <Route path="/cohorts" element={

@@ -204,3 +204,32 @@ test('ending a cohort clears interview meeting links and reminder log, keeps dat
   assert.equal(iv.starts_at.toISOString(), when.toISOString());
   assert.equal(await m.InterviewReminder.count({ where: { interview_id: iv.id } }), 0);
 });
+
+test('ending a cohort removes challenge work, files and notes; keeps pass/fail and graduation', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-'));
+  process.env.PORTAL_FILES_DIR = dir;
+  try {
+    fs.mkdirSync(path.join(dir, '6'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '6', 'work.pdf'), '%PDF');
+    const graduated = new Date('2027-01-05T08:00:00Z');
+    await jane.update({ graduated_at: graduated });
+    const challenge = await m.Challenge.create({ cohort_id: c6.id, title: 'CV', criteria: ['One page'] });
+    const sub = await m.ChallengeSubmission.create({
+      challenge_id: challenge.id, mentee_id: jane.id, body: 'My CV', stored_name: 'work.pdf', original_name: 'jane-cv.pdf',
+      submitted_at: NOW, criteria_met: [true], passed: true, feedback: 'Good, Jane', supervisor_note: 'Checked with Jane',
+    });
+    await endCohort(m, { cohortId: c6.id, confirmNumber: 6, adminId: 1 }, NOW);
+    await sub.reload();
+    assert.deepEqual([sub.body, sub.stored_name, sub.original_name, sub.feedback, sub.supervisor_note], [null, null, null, null, null]);
+    assert.equal(sub.passed, true);
+    await jane.reload();
+    assert.equal(jane.graduated_at.toISOString(), graduated.toISOString());
+    assert.equal(fs.existsSync(path.join(dir, '6')), false);
+  } finally {
+    delete process.env.PORTAL_FILES_DIR;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

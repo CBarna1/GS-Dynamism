@@ -29,6 +29,8 @@ export function ProtectedRoute({ children, requiredRole }: { children: JSX.Eleme
       return <Navigate to="/login" replace />;
     } else if (requiredRole === 'mentor') {
       return <Navigate to="/mentor/login" replace />;
+    } else if (requiredRole === 'supervisor') {
+      return <Navigate to="/supervisor/login" replace />;
     } else {
       return <Navigate to="/mentee/login" replace />;
     }
@@ -40,6 +42,8 @@ export function ProtectedRoute({ children, requiredRole }: { children: JSX.Eleme
       return <Navigate to="/dashboard" replace />;
     } else if (role.toLowerCase() === 'mentor') {
       return <Navigate to="/mentor/portal" replace />;
+    } else if (role.toLowerCase() === 'supervisor') {
+      return <Navigate to="/supervisor/portal" replace />;
     } else {
       return <Navigate to="/mentee/dashboard" replace />;
     }
@@ -55,7 +59,7 @@ export function ProtectedRoute({ children, requiredRole }: { children: JSX.Eleme
  * still signed in) never redirects a mentee/mentor into another portal; the
  * login form is shown instead and a successful login replaces that session.
  */
-export function GuestRoute({ children, portal }: { children: JSX.Element; portal: 'admin' | 'mentor' | 'mentee' }) {
+export function GuestRoute({ children, portal }: { children: JSX.Element; portal: 'admin' | 'mentor' | 'mentee' | 'supervisor' }) {
   const context = useContext(AuthContext);
   if (!context || context.isLoading) return null;
 
@@ -64,6 +68,7 @@ export function GuestRoute({ children, portal }: { children: JSX.Element; portal
       admin: '/dashboard',
       mentor: '/mentor/portal',
       mentee: '/mentee/dashboard',
+      supervisor: '/supervisor/portal',
     };
     return <Navigate to={homeByRole[portal]} replace />;
   }

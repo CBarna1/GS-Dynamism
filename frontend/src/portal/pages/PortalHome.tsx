@@ -12,7 +12,12 @@ const choices = [
   {
     to: '/mentor/login',
     title: "I'm a mentor",
-    subtitle: 'Check in on your mentee, log sessions and update your profile.',
+    subtitle: 'See your mentees, set challenges and send messages.',
+  },
+  {
+    to: '/supervisor/login',
+    title: "I'm a supervisor",
+    subtitle: 'Follow your mentees\' challenges and report to the team.',
   },
 ];
 
@@ -25,6 +30,7 @@ export default function PortalHome() {
   const role = context.token ? context.role?.toLowerCase() : null;
   if (role === 'mentor') return <Navigate to="/mentor/portal" replace />;
   if (role === 'mentee') return <Navigate to="/mentee/dashboard" replace />;
+  if (role === 'supervisor') return <Navigate to="/supervisor/portal" replace />;
 
   return (
     <div

@@ -8,6 +8,7 @@ const fs = require('fs');
 const { CohortError, findCohort } = require('./cohortService');
 const path = require('path');
 const { documentPath, round2Dir } = require('./round2');
+const { portalFilesDir, folderFor } = require('./portalFiles');
 
 async function cohortSummary(models, cohortId, now = new Date()) {
   const { Mentee, Match, ProgressEntry, Message } = models;
@@ -95,6 +96,11 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
         await models.Interview.update({ meeting_link: null }, { where: { id: { [Op.in]: interviewIds } }, transaction });
         await models.InterviewReminder.destroy({ where: { interview_id: { [Op.in]: interviewIds } }, transaction });
       }
+      // Challenges: the work, its files and notes go; pass/fail and grading dates stay for reports
+      await models.ChallengeSubmission.update(
+        { body: null, stored_name: null, original_name: null, mime: null, size: null, feedback: null, supervisor_note: null },
+        { where: { mentee_id: { [Op.in]: ids } }, transaction },
+      );
     }
     return { anonymised: mentees.length };
   });
@@ -106,6 +112,9 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
   // ...and the cohort's whole folder, so no file survives without a database row pointing at it
   const cohortDir = path.join(round2Dir(), String((await findCohort(models, cohortId)).number));
   await fs.promises.rm(cohortDir, { recursive: true, force: true }).catch((err) => console.error('Could not delete Round 2 folder:', err.message));
+  // ...and the cohort's portal files (challenge submissions)
+  const portalDir = path.join(portalFilesDir(), folderFor((await findCohort(models, cohortId)).number));
+  await fs.promises.rm(portalDir, { recursive: true, force: true }).catch((err) => console.error('Could not delete portal folder:', err.message));
   return result;
 }
 

@@ -1,12 +1,13 @@
 // src/utils/authToken.ts
 // One place that knows where session tokens live and what role they carry.
 
-export type Role = 'admin' | 'mentor' | 'mentee';
+export type Role = 'admin' | 'mentor' | 'mentee' | 'supervisor';
 
 export const TOKEN_KEYS: Record<Role, string> = {
   admin: 'admin_token',
   mentor: 'mentor_token',
   mentee: 'mentee_token',
+  supervisor: 'supervisor_token',
 };
 
 interface TokenPayload {
@@ -32,8 +33,8 @@ export function tokenRole(token: string): Role | null {
   const payload = decodeToken(token);
   if (!payload) return null;
   if (payload.exp && payload.exp * 1000 < Date.now()) return null;
-  return payload.role === 'admin' || payload.role === 'mentor' || payload.role === 'mentee'
-    ? payload.role
+  return payload.role && (Object.keys(TOKEN_KEYS) as string[]).includes(payload.role)
+    ? (payload.role as Role)
     : null;
 }
 

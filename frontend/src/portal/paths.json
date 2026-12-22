@@ -6,6 +6,9 @@
     "/mentor/messages",
     "/mentor/edit-profile",
     "/mentor/change-password",
+    "/mentor/challenges",
+    "/mentor/documents",
+    "/supervisor",
     "/activate"
   ],
   "shared": [

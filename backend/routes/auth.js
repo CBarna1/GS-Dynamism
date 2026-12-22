@@ -6,6 +6,7 @@ const { User, Mentee } = require('../models');
 const { sendPasswordResetEmail } = require('../services/emailService');
 const { authMiddleware } = require('../middleware/auth');
 const { accountBaseUrl } = require('../config/hosts');
+const { createResetToken, findAccountForToken: findAccountForTokenIn } = require('../lib/passwordLinks');
 
 const router = express.Router();
 
@@ -48,7 +49,7 @@ router.post('/login', async (req, res) => {
     }
 
     if (expectedRole && user.role !== expectedRole) {
-      const portal = user.role === 'mentor' ? 'the Mentor Login page' : 'the Admin Login page';
+      const portal = { mentor: 'the Mentor Login page', supervisor: 'the Supervisor Login page' }[user.role] || 'the Admin Login page';
       return res.status(403).json({
         success: false,
         message: `This account cannot sign in here. Please use ${portal}.`,
@@ -172,31 +173,8 @@ router.put('/change-password', authMiddleware, async (req, res) => {
  * password hash, so it expires after an hour and stops working as soon as the
  * password changes (single use) without needing any extra database columns.
  */
-const RESET_TOKEN_TTL = '1h';
-const LOGIN_PATHS = { admin: '/login', mentor: '/mentor/login', mentee: '/mentee/login' };
-
-const resetSecret = (account) => `${process.env.JWT_SECRET}:${account.password_hash}`;
-
-function createResetToken(account, kind) {
-  return jwt.sign({ sub: account.id, kind, purpose: 'password_reset' }, resetSecret(account), { expiresIn: RESET_TOKEN_TTL });
-}
-
-async function findAccountForToken(token) {
-  const decoded = jwt.decode(token);
-  if (!decoded || decoded.purpose !== 'password_reset') return null;
-
-  const account = decoded.kind === 'mentee'
-    ? await Mentee.findByPk(decoded.sub)
-    : decoded.kind === 'user' ? await User.findByPk(decoded.sub) : null;
-  if (!account || !account.password_hash) return null;
-
-  try {
-    jwt.verify(token, resetSecret(account));
-  } catch {
-    return null;
-  }
-  return { account, kind: decoded.kind };
-}
+const LOGIN_PATHS = { admin: '/login', mentor: '/mentor/login', mentee: '/mentee/login', supervisor: '/supervisor/login' };
+const findAccountForToken = (token) => findAccountForTokenIn(require('../models'), token);
 
 /**
  * POST /api/auth/forgot-password
@@ -219,7 +197,7 @@ router.post('/forgot-password', async (req, res) => {
       const user = await User.findOne({ where: { email } });
       if (user) targets.push({ account: user, kind: 'user', name: user.first_name });
     }
-    if (accountType !== 'admin' && accountType !== 'mentor') {
+    if (accountType !== 'admin' && accountType !== 'mentor' && accountType !== 'supervisor') {
       const mentee = await Mentee.findOne({ where: { email } });
       // Only mentees who have already activated their account have a password to reset
       if (mentee && mentee.password_hash && mentee.application_status === 'active') {
