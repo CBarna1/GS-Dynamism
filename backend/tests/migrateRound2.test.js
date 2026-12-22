@@ -4,7 +4,7 @@ const { freshDb } = require('./helpers/testDb');
 const { migrateRound2 } = require('../scripts/migrateRound2');
 const { prepareDatabase } = require('../lib/prepareDatabase');
 
-const INTERVIEW_TABLES = ['panelists', 'interviews', 'interview_panelists', 'interview_reminders', 'challenges', 'challenge_submissions', 'supervisor_reports'];
+const INTERVIEW_TABLES = ['panelists', 'interviews', 'interview_panelists', 'interview_reminders', 'challenges', 'challenge_submissions', 'supervisor_reports', 'portal_documents'];
 const MENTEE_COLUMNS = ['stage', 'round2_token_hash', 'outcome_notified_at'];
 const FORM_COLUMNS = ['middle_name', 'gender', 'applicant_status', 'applicant_status_other', 'year_of_study', 'field_of_study',
   'institution', 'location', 'guidance_areas', 'weekly_time', 'has_internet', 'heard_about', 'supervisor_id', 'graduated_at'];

@@ -102,6 +102,8 @@ async function endCohort(models, { cohortId, confirmNumber, adminId }, now = new
         { where: { mentee_id: { [Op.in]: ids } }, transaction },
       );
     }
+    // Portal documents stored with this cohort (its resources, mentees' uploads, mentors' files for them)
+    await models.PortalDocument.destroy({ where: { file_folder: String(cohort.number) }, transaction });
     return { anonymised: mentees.length };
   });
 

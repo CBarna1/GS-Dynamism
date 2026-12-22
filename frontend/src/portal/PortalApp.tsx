@@ -19,6 +19,7 @@ import MenteeChallenges from './pages/MenteeChallenges';
 import MentorChallenges from './pages/MentorChallenges';
 import SupervisorLogin from './pages/SupervisorLogin';
 import SupervisorPortal from './pages/SupervisorPortal';
+import DocumentsPage from './pages/DocumentsPage';
 
 export default function PortalApp() {
   return (
@@ -36,14 +37,17 @@ export default function PortalApp() {
       <Route path="/mentee/dashboard" element={<ProtectedRoute requiredRole="mentee"><MenteeDashboard /></ProtectedRoute>} />
       <Route path="/mentee/messages" element={<ProtectedRoute requiredRole="mentee"><MessagesPage /></ProtectedRoute>} />
       <Route path="/mentee/challenges" element={<ProtectedRoute requiredRole="mentee"><MenteeChallenges /></ProtectedRoute>} />
+      <Route path="/mentee/documents" element={<ProtectedRoute requiredRole="mentee"><DocumentsPage role="mentee" /></ProtectedRoute>} />
 
       {/* Mentor */}
       <Route path="/mentor/portal" element={<ProtectedRoute requiredRole="mentor"><MentorPortal /></ProtectedRoute>} />
       <Route path="/mentor/messages" element={<ProtectedRoute requiredRole="mentor"><MessagesPage /></ProtectedRoute>} />
       <Route path="/mentor/challenges" element={<ProtectedRoute requiredRole="mentor"><MentorChallenges /></ProtectedRoute>} />
+      <Route path="/mentor/documents" element={<ProtectedRoute requiredRole="mentor"><DocumentsPage role="mentor" /></ProtectedRoute>} />
 
       {/* Supervisor */}
       <Route path="/supervisor/portal" element={<ProtectedRoute requiredRole="supervisor"><SupervisorPortal /></ProtectedRoute>} />
+      <Route path="/supervisor/documents" element={<ProtectedRoute requiredRole="supervisor"><DocumentsPage role="supervisor" /></ProtectedRoute>} />
       <Route path="/mentor/edit-profile" element={<ProtectedRoute requiredRole="mentor"><EditMentorProfile /></ProtectedRoute>} />
       <Route path="/mentor/change-password" element={<ProtectedRoute requiredRole="mentor"><ChangeMentorPassword /></ProtectedRoute>} />
 

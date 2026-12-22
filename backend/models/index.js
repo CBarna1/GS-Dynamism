@@ -23,6 +23,7 @@ const InterviewReminder = require('./InterviewReminder');
 const Challenge = require('./Challenge');
 const ChallengeSubmission = require('./ChallengeSubmission');
 const SupervisorReport = require('./SupervisorReport');
+const PortalDocument = require('./PortalDocument');
 
 const models = {
   User,
@@ -47,7 +48,8 @@ const models = {
   InterviewReminder,
   Challenge,
   ChallengeSubmission,
-  SupervisorReport
+  SupervisorReport,
+  PortalDocument
 };
 
 // This loop is the magic part—it "plugs in" the associations

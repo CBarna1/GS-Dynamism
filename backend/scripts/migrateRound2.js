@@ -5,7 +5,7 @@
  *  - creates the editable apply_whatsapp_link content field
  *  - adds round2_deadline and programme_starts_on to `cohorts`
  *  - creates `round2_documents`, and the interview tables (panelists, interviews, interview_panelists, interview_reminders)
- *  - adds supervisor_id / graduated_at to `mentees`, creates challenges, challenge_submissions, supervisor_reports,
+ *  - adds supervisor_id / graduated_at to `mentees`, creates challenges, challenge_submissions, supervisor_reports, portal_documents,
  *    and adds 'supervisor' to users.role
  *  - puts undecided applicants of cohorts that have not ended at the Applied stage
  */
@@ -58,7 +58,7 @@ async function migrateRound2({ sequelize, models, log = console.log }) {
   // Interviews (part 2): create-if-missing, never altered by sync
   for (const name of ['Panelist', 'Interview', 'InterviewPanelist', 'InterviewReminder']) await models[name].sync();
   // Challenges and supervisors
-  for (const name of ['Challenge', 'ChallengeSubmission', 'SupervisorReport']) await models[name].sync();
+  for (const name of ['Challenge', 'ChallengeSubmission', 'SupervisorReport', 'PortalDocument']) await models[name].sync();
   if (tables.includes('users')) {
     const role = (await qi.describeTable('users')).role;
     if (role && /^enum/i.test(role.type) && !/supervisor/i.test(role.type)) {

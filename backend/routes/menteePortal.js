@@ -8,6 +8,7 @@ const Mentor = require('../models/Mentor');
 const User = require('../models/User');
 const ProgressEntry = require('../models/ProgressEntry');
 const { canHaveMentor, programmeWeek, programmeSchedule } = require('../lib/menteeTypes');
+const { challengeProgress } = require('../lib/challenges');
 
 const router = express.Router();
 
@@ -107,6 +108,7 @@ router.get('/dashboard', menteAuth, async (req, res) => {
       success: true,
       data: {
         programme,
+        challenges: await challengeProgress(models, mentee),
         mentee,
         mentor: match?.Mentor || null,
         matchInfo: match || null,

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { ArrowLeft, Moon, Send, Sun, X } from 'lucide-react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { Dialog } from '@headlessui/react';
@@ -200,8 +201,9 @@ export default function MessagesPage() {
             onClick={() => navigate(user?.role === 'mentor' ? '/mentor/portal' : '/mentee/dashboard')}
             className="p-2 hover:bg-orange-500/30 rounded-lg transition"
             title="Back to portal"
+            aria-label="Back to portal"
           >
-            ←
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <h2 className="text-xl font-bold flex-1 ml-2">Messages {unreadCount > 0 && <span className="text-sm bg-red-500 px-2 py-1 rounded-full ml-2">{unreadCount}</span>}</h2>
           <button
@@ -212,7 +214,7 @@ export default function MessagesPage() {
             className="p-2 hover:bg-orange-500/30 rounded-lg transition"
             title={isDarkMode ? 'Light Mode' : 'Dark Mode'}
           >
-            {isDarkMode ? '☀️' : '🌙'}
+            {isDarkMode ? <Sun className="h-5 w-5" aria-hidden="true" /> : <Moon className="h-5 w-5" aria-hidden="true" />}
           </button>
         </div>
 
@@ -325,7 +327,7 @@ export default function MessagesPage() {
                   disabled={sending || !newMessage.trim() || !canSend}
                   className="px-6 py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition font-semibold flex items-center gap-2"
                 >
-                  <span>📤</span>
+                  <Send className="h-4 w-4" aria-hidden="true" />
                   {sending ? 'Sending...' : 'Send'}
                 </button>
               </div>
@@ -357,7 +359,7 @@ export default function MessagesPage() {
                   onClick={() => setMobileChatOpen(false)}
                   className="text-white hover:bg-orange-500/20 p-2 rounded"
                 >
-                  ✕
+                  <X className="h-5 w-5" aria-hidden="true" />
                 </button>
               </div>
 
@@ -411,7 +413,7 @@ export default function MessagesPage() {
                     disabled={sending || !newMessage.trim() || !canSend}
                     className="px-4 py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed font-semibold w-full flex items-center justify-center gap-2"
                   >
-                    <span>📤</span>
+                    <Send className="h-4 w-4" aria-hidden="true" />
                     {sending ? 'Sending...' : 'Send'}
                   </button>
                 </div>

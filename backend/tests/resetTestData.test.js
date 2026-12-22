@@ -40,6 +40,7 @@ beforeEach(async () => {
   await m.InterviewReminder.create({ interview_id: interview.id, recipient: 'mentee', kind: '24h', sent_at: NOW });
   const challenge = await m.Challenge.create({ cohort_id: c6.id, title: 'CV', criteria: ['x'] });
   await m.ChallengeSubmission.create({ challenge_id: challenge.id, mentee_id: jane.id, body: 'b', submitted_at: NOW });
+  await m.PortalDocument.create({ owner_role: 'mentee', owner_id: jane.id, title: 'CV', stored_name: 'work.pdf', original_name: 'cv.pdf', mime: 'application/pdf', size: 1, file_folder: '6' });
   const sue = await m.User.create({ first_name: 'Sue', last_name: 'Sup', email: 'sue@x.com', password_hash: 'x', role: 'supervisor' });
   await m.SupervisorReport.create({ supervisor_id: sue.id, body: 'All good' });
   portalDir = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-'));
@@ -70,7 +71,7 @@ test('counting changes nothing and lists the mentors', async () => {
 
 test('removes every mentee, every cohort and everything hanging off them, keeps mentors and admins', async () => {
   await resetTestData(m, { includeMentors: false });
-  for (const model of ['Challenge', 'ChallengeSubmission', 'Mentee', 'Match', 'Message', 'ProgressEntry', 'Round2Document', 'Interview', 'InterviewPanelist', 'InterviewReminder']) {
+  for (const model of ['PortalDocument', 'Challenge', 'ChallengeSubmission', 'Mentee', 'Match', 'Message', 'ProgressEntry', 'Round2Document', 'Interview', 'InterviewPanelist', 'InterviewReminder']) {
     assert.equal(await m[model].count(), 0, model);
   }
   assert.equal(await m.Cohort.count(), 0);

@@ -12,7 +12,7 @@ export default function ProgrammeCard({ programme }: { programme: Programme }) {
   const { week } = programme;
   const progress = week === null ? 0 : Math.min(week, PROGRAMME_WEEKS) / PROGRAMME_WEEKS;
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Your programme</h2>

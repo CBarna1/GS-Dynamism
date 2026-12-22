@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import PortalShell from '../components/PortalShell';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
@@ -113,25 +114,10 @@ export default function EditMentorProfile() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <button
-            onClick={() => navigate('/mentor/portal')}
-            className="text-orange-500 hover:text-orange-600 font-medium flex items-center gap-2 mb-4"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to Portal
-          </button>
-          <h1 className="text-3xl font-bold text-gray-900">Edit Profile</h1>
-          <p className="text-gray-600 mt-2">Update your mentor profile information</p>
-        </div>
-
+    <PortalShell role="mentor" title="Edit Profile" subtitle="Update your mentor profile information">
+      <div className="max-w-2xl">
         {/* Form */}
-        <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow-md p-8">
+        <form onSubmit={handleSubmit} className="rounded-2xl border border-stone-200 bg-white p-8 shadow-sm">
           {error && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
               <p className="text-red-800 font-medium">{error}</p>
@@ -241,6 +227,6 @@ export default function EditMentorProfile() {
           </div>
         </form>
       </div>
-    </div>
+    </PortalShell>
   );
 }

@@ -43,6 +43,7 @@ async function resetTestData(models, { includeMentors }) {
   await sequelize.transaction(async (transaction) => {
     const all = { where: {}, transaction };
     // Children before parents; plain DELETE so the transaction can roll back
+    await models.PortalDocument.destroy(all);
     await models.ChallengeSubmission.destroy(all);
     await models.Challenge.destroy(all);
     await models.InterviewReminder.destroy(all);

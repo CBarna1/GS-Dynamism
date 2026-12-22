@@ -55,4 +55,5 @@ test('the mentee dashboard shows their programme: type, start date, week and sch
   assert.equal(p.week, 13);
   assert.equal(p.has_mentor, false);
   assert.equal(p.schedule.length, 3);
+  assert.deepEqual(res.json.data.challenges, { total: 0, passed: 0, ready: false });
 });
