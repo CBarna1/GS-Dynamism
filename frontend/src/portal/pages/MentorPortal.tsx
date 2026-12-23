@@ -1,5 +1,9 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, Mail, MessageSquare, Pencil, Phone, TrendingUp, UsersRound } from 'lucide-react';
+import { KeyRound, Mail, MessageSquare, NotebookPen, Pencil, Phone, Trash2, TrendingUp, UsersRound } from 'lucide-react';
+import api from '../../services/api';
+import { errorMessage } from '../../components/cohorts/ui';
+import ProgressNoteForm from '../components/ProgressNoteForm';
 import PortalShell from '../components/PortalShell';
 import Card, { EmptyState, Field, Stat } from '../components/Card';
 import { usePortalData } from '../usePortalData';
@@ -19,7 +23,21 @@ interface DashboardData {
 
 /** The mentor's home: their mentees, recent progress notes and profile. */
 export default function MentorPortal() {
-  const { data, error } = usePortalData<DashboardData>('/mentor-portal/dashboard', 'mentor');
+  const { data, error, reload } = usePortalData<DashboardData>('/mentor-portal/dashboard', 'mentor');
+  // Which form is open: 'add-<menteeId>' or 'edit-<entryId>'.
+  const [open, setOpen] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
+  const saved = () => { setOpen(null); reload(); };
+  const remove = async (id: number) => {
+    if (!window.confirm('Delete this progress note?')) return;
+    try {
+      await api.delete(`/progress/${id}`);
+      setActionError('');
+      reload();
+    } catch (err) {
+      setActionError(errorMessage(err, 'Could not delete the note.'));
+    }
+  };
   const active = data?.matches.filter((m) => m.status === 'active') || [];
   const past = data?.matches.filter((m) => m.status !== 'active') || [];
 
@@ -51,9 +69,19 @@ export default function MentorPortal() {
                           {match.Mentee?.email && <a href={`mailto:${match.Mentee.email}`} className="flex items-center gap-2 text-stone-700 hover:text-orange-600"><Mail className="h-4 w-4" /> {match.Mentee.email}</a>}
                           {match.Mentee?.phone && <a href={`tel:${match.Mentee.phone}`} className="flex items-center gap-2 text-stone-700 hover:text-orange-600"><Phone className="h-4 w-4" /> {match.Mentee.phone}</a>}
                         </div>
-                        <Link to="/mentor/messages" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-50">
-                          <MessageSquare className="h-4 w-4" /> Message
-                        </Link>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <Link to="/mentor/messages" className="inline-flex items-center gap-2 rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-50">
+                            <MessageSquare className="h-4 w-4" /> Message
+                          </Link>
+                          {match.Mentee && open !== `add-${match.Mentee.id}` && (
+                            <button type="button" onClick={() => setOpen(`add-${match.Mentee!.id}`)} className="inline-flex items-center gap-2 rounded-lg border border-orange-300 px-3 py-1.5 text-sm font-medium text-orange-700 hover:bg-orange-50">
+                              <NotebookPen className="h-4 w-4" /> Add progress note
+                            </button>
+                          )}
+                        </div>
+                        {match.Mentee && open === `add-${match.Mentee.id}` && (
+                          <ProgressNoteForm menteeId={match.Mentee.id} onSaved={saved} onCancel={() => setOpen(null)} />
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -64,16 +92,27 @@ export default function MentorPortal() {
               </Card>
 
               <Card title="Recent progress" Icon={TrendingUp}>
-                {data.recentProgress.length === 0 ? <EmptyState>No progress notes yet.</EmptyState> : (
+                {actionError && <p className="mb-3 text-sm text-red-600">{actionError}</p>}
+                {data.recentProgress.length === 0 ? <EmptyState>No progress notes yet. Use "Add progress note" on a mentee after each session.</EmptyState> : (
                   <ul className="space-y-4">
                     {data.recentProgress.map((entry) => (
                       <li key={entry.id} className="border-l-2 border-orange-300 pl-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-sm text-stone-500">{entry.Mentee ? `${entry.Mentee.first_name} ${entry.Mentee.last_name} · ` : ''}{longDate(entry.entry_date)}</p>
-                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PROGRESS_STYLE[entry.status] || 'bg-stone-100 text-stone-700'}`}>{PROGRESS_LABEL[entry.status] || entry.status}</span>
+                          <div className="flex items-center gap-1">
+                            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${PROGRESS_STYLE[entry.status] || 'bg-stone-100 text-stone-700'}`}>{PROGRESS_LABEL[entry.status] || entry.status}</span>
+                            <button type="button" onClick={() => setOpen(`edit-${entry.id}`)} className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700" aria-label="Edit note" title="Edit note"><Pencil className="h-4 w-4" /></button>
+                            <button type="button" onClick={() => remove(entry.id)} className="rounded-lg p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600" aria-label="Delete note" title="Delete note"><Trash2 className="h-4 w-4" /></button>
+                          </div>
                         </div>
-                        <p className="mt-1 text-stone-800">{entry.description}</p>
-                        {entry.notes && <p className="mt-1 text-sm text-stone-500">{entry.notes}</p>}
+                        {open === `edit-${entry.id}` ? (
+                          <ProgressNoteForm entry={entry} onSaved={saved} onCancel={() => setOpen(null)} />
+                        ) : (
+                          <>
+                            <p className="mt-1 text-stone-800">{entry.description}</p>
+                            {entry.notes && <p className="mt-1 text-sm text-stone-500">{entry.notes}</p>}
+                          </>
+                        )}
                       </li>
                     ))}
                   </ul>

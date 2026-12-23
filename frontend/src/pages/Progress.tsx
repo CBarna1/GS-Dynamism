@@ -13,9 +13,12 @@ interface Mentee {
 
 interface Mentor {
   id: number;
-  first_name: string;
-  last_name: string;
+  first_name?: string;
+  last_name?: string;
+  User?: { first_name: string; last_name: string };
 }
+
+const mentorName = (m: Mentor) => `${m.User?.first_name ?? m.first_name ?? ''} ${m.User?.last_name ?? m.last_name ?? ''}`.trim();
 
 interface ProgressEntry {
   id: number;
@@ -62,9 +65,6 @@ function Progress() {
         api.get('/mentors')
       ]);
 
-      console.log('Progress API Response:', progressRes.data);
-      console.log('Mentees API Response:', menteesRes.data);
-      console.log('Mentors API Response:', mentorsRes.data);
 
       // Extract data from response (handle both { data: [...] } and [...] formats)
       const progressData = progressRes.data.data || progressRes.data;
@@ -87,15 +87,12 @@ function Progress() {
           }
         }
 
-        // If Mentor is included in the response (nested object)
-        if (entry.Mentor) {
-          mentor_name = `${entry.Mentor.first_name} ${entry.Mentor.last_name}`;
+        // The server sends mentor_name; fall back to the mentors list
+        if (entry.mentor_name) {
+          mentor_name = entry.mentor_name;
         } else {
-          // Fallback to lookup
           const mentor = mentorsData.find((m: Mentor) => m.id === entry.mentor_id);
-          if (mentor) {
-            mentor_name = `${mentor.first_name} ${mentor.last_name}`;
-          }
+          if (mentor) mentor_name = mentorName(mentor);
         }
 
         return {
@@ -484,7 +481,7 @@ function Progress() {
                     <option value="">Choose a mentor...</option>
                     {mentors.map((mentor) => (
                       <option key={mentor.id} value={mentor.id}>
-                        {mentor.first_name} {mentor.last_name}
+                        {mentorName(mentor)}
                       </option>
                     ))}
                   </select>

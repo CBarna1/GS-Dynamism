@@ -1,68 +1,30 @@
 // backend/routes/progress.js
+// Progress notes. Who may do what is decided in lib/progress.js.
 const express = require('express');
-const { authMiddleware, adminOnly } = require('../middleware/auth');
-const { ProgressEntry, Mentee, Mentor, User } = require('../models/index');
+const { authMiddleware, adminOnly, requireRole } = require('../middleware/auth');
+const models = require('../models/index');
+const progress = require('../lib/progress');
+const { handle } = require('../lib/routeHelpers');
 
 const router = express.Router();
+const writers = requireRole('admin', 'mentor');
 
-// GET /api/progress - All progress entries (admin only for now)
-router.get('/', authMiddleware, adminOnly, async (req, res) => {
-  try {
-    const entries = await ProgressEntry.findAll({
-      include: [
-        { model: Mentee, as: 'Mentee', attributes: ['first_name', 'last_name', 'email'] },
-        { model: Mentor, as: 'Mentor', include: [{ model: User, as: 'User', attributes: ['first_name', 'last_name'] }] },
-      ],
-    });
-    res.json({ success: true, data: entries });
-  } catch (err) {
-    console.error('Progress GET error:', err);
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+// GET /api/progress - all notes (admin)
+router.get('/', authMiddleware, adminOnly, handle(() => progress.listAll(models)));
 
-// POST /api/progress - Add new progress entry (mentor or admin)
-router.post('/', authMiddleware, async (req, res) => {
-  try {
-    const entry = await ProgressEntry.create({
-      ...req.body,
-      mentor_id: req.user.id, // from JWT token
-    });
-    res.status(201).json({ success: true, data: entry });
-  } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
-  }
-});
+// GET /api/progress/mentee/:menteeId - one mentee's notes (admin, their mentor, their supervisor, the mentee)
+router.get('/mentee/:menteeId', authMiddleware, handle(async (req) => {
+  await progress.assertCanRead(models, req.user, req.params.menteeId);
+  return progress.listForMentee(models, Number(req.params.menteeId));
+}));
 
-// GET /api/progress/mentee/:menteeId - Progress for specific mentee
-router.get('/mentee/:menteeId', authMiddleware, async (req, res) => {
-  try {
-    const entries = await ProgressEntry.findAll({
-      where: { mentee_id: req.params.menteeId },
-      include: [
-        { model: Mentor, as: 'Mentor', include: [{ model: User, as: 'User', attributes: ['first_name', 'last_name'] }] },
-      ],
-      order: [['entry_date', 'DESC']],
-    });
-    res.json({ success: true, data: entries });
-  } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+// POST /api/progress - add a note (admin picks the mentor; a mentor writes as themselves)
+router.post('/', authMiddleware, writers, handle((req) => progress.addEntry(models, req.user, req.body || {}), 201));
 
-// Optional: PUT /api/progress/:id - Update entry (mentor/admin)
-router.put('/:id', authMiddleware, async (req, res) => {
-  try {
-    const entry = await ProgressEntry.findByPk(req.params.id);
-    if (!entry) return res.status(404).json({ success: false, message: 'Progress entry not found' });
+// PUT /api/progress/:id - edit a note (admin, or the mentor who wrote it)
+router.put('/:id', authMiddleware, writers, handle((req) => progress.updateEntry(models, req.user, req.params.id, req.body || {})));
 
-    // Optional: check if req.user.id === entry.mentor_id (for mentor-only edit)
-
-    await entry.update(req.body);
-    res.json({ success: true, data: entry });
-  } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
-  }
-});
+// DELETE /api/progress/:id - delete a note (admin, or the mentor who wrote it)
+router.delete('/:id', authMiddleware, writers, handle((req) => progress.deleteEntry(models, req.user, req.params.id)));
 
 module.exports = router;
