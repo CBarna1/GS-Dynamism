@@ -7,8 +7,11 @@ import PortalShell from '../components/PortalShell';
 import StatusChip from '../../challenges/StatusChip';
 import SubmissionView from '../../challenges/SubmissionView';
 import { formatDate, type ChallengeWithSubmission, type Submission } from '../../challenges/types';
+import { PROGRESS_LABEL, PROGRESS_STYLE, longDate } from '../progressStatus';
 
-interface MenteeRow { id: number; name: string; email: string; phone: string | null; applicant_status: string | null; graduated_at: string | null; challenges: ChallengeWithSubmission[] }
+interface ProgressNote { id: number; entry_date: string; description: string; status: string; notes: string | null; mentor_name: string | null }
+
+interface MenteeRow { id: number; name: string; email: string; phone: string | null; applicant_status: string | null; graduated_at: string | null; challenges: ChallengeWithSubmission[]; recent_progress: ProgressNote[] }
 interface Dashboard {
   supervisor: { first_name: string };
   mentees: MenteeRow[];
@@ -81,6 +84,25 @@ export default function SupervisorPortal() {
                     </li>
                   ))}
                 </ul>
+                <div className="mt-4 border-t border-stone-100 pt-4">
+                  <p className="text-sm font-semibold text-stone-700">Latest progress notes from the mentor</p>
+                  {m.recent_progress.length === 0 ? (
+                    <p className="mt-2 text-sm text-stone-500">No progress notes yet.</p>
+                  ) : (
+                    <ul className="mt-2 space-y-3">
+                      {m.recent_progress.map((n) => (
+                        <li key={n.id} className="border-l-2 border-orange-300 pl-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs text-stone-500">{longDate(n.entry_date)}{n.mentor_name ? ` · ${n.mentor_name}` : ''}</p>
+                            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${PROGRESS_STYLE[n.status] || 'bg-stone-100 text-stone-700'}`}>{PROGRESS_LABEL[n.status] || n.status}</span>
+                          </div>
+                          <p className="mt-1 text-sm text-stone-800">{n.description}</p>
+                          {n.notes && <p className="text-xs text-stone-500">{n.notes}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </section>
             ))}
           </div>

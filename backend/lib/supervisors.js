@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { Op } = require('sequelize');
 const { CohortError } = require('./cohortService');
+const { listForMentee } = require('./progress');
 const { createResetToken } = require('./passwordLinks');
 const { accountBaseUrl } = require('../config/hosts');
 const { challengesWithSubmissions, isAccepted } = require('./challenges');
@@ -116,6 +117,7 @@ async function supervisorDashboard(models, supervisorId) {
       applicant_status: m.applicant_status,
       graduated_at: m.graduated_at,
       challenges: await challengesWithSubmissions(models, m),
+      recent_progress: await listForMentee(models, m.id, 3),
     });
   }
   const reports = await models.SupervisorReport.findAll({ where: { supervisor_id: user.id }, order: [['created_at', 'DESC']] });
