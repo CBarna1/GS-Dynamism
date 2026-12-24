@@ -95,3 +95,33 @@ test('fix: deleting a mentee deletes their Round 2 documents; moving cohorts is 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('fix: deleting a mentee also deletes their pairings, messages, progress notes and interviews', async () => {
+  const user = await m.User.create({ first_name: 'Men', last_name: 'Tor', email: 'mentor-del@x.com', password_hash: 'x', role: 'mentor' });
+  const mentor = await m.Mentor.create({ user_id: user.id, status: 'active' });
+  const gone = await m.Mentee.create({ first_name: 'Gone', last_name: 'X', email: 'gone@x.com', application_status: 'active', applicant_status: 'graduand' });
+  const kept = await m.Mentee.create({ first_name: 'Kept', last_name: 'Y', email: 'kept@x.com', application_status: 'active', applicant_status: 'graduand' });
+  const goneMatch = await m.Match.create({ mentor_id: mentor.id, mentee_id: gone.id, match_date: '2026-12-01', status: 'active' });
+  const keptMatch = await m.Match.create({ mentor_id: mentor.id, mentee_id: kept.id, match_date: '2026-12-01', status: 'active' });
+  await m.Message.create({ sender_id: gone.id, sender_role: 'mentee', recipient_id: mentor.id, match_id: goneMatch.id, content: 'hi' });
+  await m.Message.create({ sender_id: user.id, sender_role: 'mentor', recipient_id: gone.id, match_id: goneMatch.id, content: 'hello' });
+  await m.Message.create({ sender_id: user.id, sender_role: 'mentor', recipient_id: kept.id, match_id: keptMatch.id, content: 'stays' });
+  await m.ProgressEntry.create({ mentee_id: gone.id, mentor_id: mentor.id, entry_date: '2026-12-02', description: 'x' });
+  await m.ProgressEntry.create({ mentee_id: kept.id, mentor_id: mentor.id, entry_date: '2026-12-02', description: 'stays' });
+  const interview = await m.Interview.create({ mentee_id: gone.id, starts_at: new Date('2026-12-10T09:00:00Z'), meeting_link: 'https://meet.example/x', invited_at: new Date('2026-12-01T09:00:00Z') });
+  await m.InterviewReminder.create({ interview_id: interview.id, recipient: 'applicant', kind: '24h', sent_at: new Date() });
+  await m.InterviewPanelist.create({ interview_id: interview.id, panelist_id: user.id });
+
+  assert.equal((await app.request('DELETE', `/api/mentees/${gone.id}`, { token: admin() })).status, 200);
+
+  assert.equal(await m.Match.count({ where: { mentee_id: gone.id } }), 0);
+  assert.equal(await m.Message.count({ where: { match_id: goneMatch.id } }), 0);
+  assert.equal(await m.ProgressEntry.count({ where: { mentee_id: gone.id } }), 0);
+  assert.equal(await m.Interview.count({ where: { mentee_id: gone.id } }), 0);
+  assert.equal(await m.InterviewReminder.count({ where: { interview_id: interview.id } }), 0);
+  assert.equal(await m.InterviewPanelist.count({ where: { interview_id: interview.id } }), 0);
+  // the other mentee's records are untouched
+  assert.equal(await m.Match.count({ where: { mentee_id: kept.id } }), 1);
+  assert.equal(await m.Message.count({ where: { match_id: keptMatch.id } }), 1);
+  assert.equal(await m.ProgressEntry.count({ where: { mentee_id: kept.id } }), 1);
+});
