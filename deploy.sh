@@ -5,6 +5,15 @@
 set -e  # Exit immediately on any error
 
 APP_DIR="/var/www/guidingstarszm"
+
+# Node, npm and pm2 come from nvm, which only loads in interactive shells;
+# load it here so the script also works over a one-off SSH command.
+if ! command -v npm >/dev/null 2>&1; then
+  export NVM_DIR="$HOME/.nvm"
+  [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+fi
+command -v npm >/dev/null 2>&1 || { echo "npm not found: install Node or nvm first" >&2; exit 1; }
+command -v pm2 >/dev/null 2>&1 || { echo "pm2 not found" >&2; exit 1; }
 echo "──────────────────────────────────────────"
 echo "  Deploying Guiding Stars..."
 echo "──────────────────────────────────────────"

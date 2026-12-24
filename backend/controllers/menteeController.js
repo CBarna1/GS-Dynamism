@@ -180,6 +180,24 @@ exports.activateAccount = async (req, res) => {
   }
 };
 
+/** Removes a mentee's pairings, messages, progress notes and interviews (with their panel and reminder log). */
+async function deleteMenteeRecords(menteeId) {
+  const { Match, Message, ProgressEntry, Interview, InterviewReminder, InterviewPanelist } = models;
+  await models.sequelize.transaction(async (transaction) => {
+    const matchIds = (await Match.findAll({ where: { mentee_id: menteeId }, attributes: ['id'], raw: true, transaction })).map((x) => x.id);
+    if (matchIds.length) await Message.destroy({ where: { match_id: { [Op.in]: matchIds } }, transaction });
+    await Message.destroy({ where: { sender_role: 'mentee', sender_id: menteeId }, transaction });
+    await Match.destroy({ where: { mentee_id: menteeId }, transaction });
+    await ProgressEntry.destroy({ where: { mentee_id: menteeId }, transaction });
+    const interviewIds = (await Interview.findAll({ where: { mentee_id: menteeId }, attributes: ['id'], raw: true, transaction })).map((x) => x.id);
+    if (interviewIds.length) {
+      await InterviewReminder.destroy({ where: { interview_id: { [Op.in]: interviewIds } }, transaction });
+      await InterviewPanelist.destroy({ where: { interview_id: { [Op.in]: interviewIds } }, transaction });
+    }
+    await Interview.destroy({ where: { mentee_id: menteeId }, transaction });
+  });
+}
+
 /**
  * DELETE MENTEE
  */
@@ -190,6 +208,7 @@ exports.deleteMentee = async (req, res) => {
     await deleteMenteeDocuments(models, mentee);
     await deleteMenteeSubmissions(models, mentee);
     await deleteMenteeDocumentsInPortal(models, mentee);
+    await deleteMenteeRecords(mentee.id);
     await mentee.destroy();
     res.json({ success: true, message: 'Mentee deleted successfully' });
   } catch (error) {
