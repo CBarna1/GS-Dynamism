@@ -158,3 +158,17 @@ test('fix: an invalid link is refused before the body is read (no memory use)', 
   assert.equal(closed.status, 409);
   assert.equal(closed.json.message, 'Round 2 is closed');
 });
+
+test('uploads stop when the server is nearly full, and nothing is written', async () => {
+  const files = () => fs.readdirSync(DIR, { recursive: true }).length;
+  const before = files();
+  process.env.UPLOAD_MIN_FREE_MB = String(1024 * 1024 * 1024);
+  try {
+    const res = await upload('cv', 'cv.pdf', PDF);
+    assert.equal(res.status, 507);
+    assert.equal(res.json.message, 'Uploads are paused because the server is almost full. Please let the Guiding Stars team know.');
+    assert.equal(files(), before);
+  } finally {
+    delete process.env.UPLOAD_MIN_FREE_MB;
+  }
+});

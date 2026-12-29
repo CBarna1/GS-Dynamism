@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { CohortError } = require('./cohortService');
+const { assertDiskRoom } = require('./storage');
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ZIP = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
@@ -43,6 +44,7 @@ async function storeFile({ buffer, originalName, cohortNumber }) {
   if (buffer.length > MAX_BYTES) throw new CohortError(400, SIZE_TEXT);
   const type = detectFileType(buffer, originalName);
   if (!type) throw new CohortError(400, `Upload a ${ALLOWED_TEXT} file`);
+  await assertDiskRoom(portalFilesDir(), buffer.length);
   const dir = path.join(portalFilesDir(), folderFor(cohortNumber));
   await fs.promises.mkdir(dir, { recursive: true });
   const storedName = `${crypto.randomUUID()}${type.ext}`;

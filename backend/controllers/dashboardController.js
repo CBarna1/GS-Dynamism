@@ -6,6 +6,8 @@ const ProgressEntry = require('../models/ProgressEntry');
 const models = require('../models');
 const { MentorApplication } = models;
 const { programmeWorkToGrade } = require('../lib/challenges');
+const { storageReport } = require('../lib/storage');
+const { portalFilesDir } = require('../lib/portalFiles');
 
 // Get dashboard statistics
 exports.getStats = async (req, res) => {
@@ -93,6 +95,7 @@ exports.getStats = async (req, res) => {
           pendingApplications: pendingMentorApplications,
         },
         challenges: { to_grade: await programmeWorkToGrade(models) },
+        storage: await storageReport(models, portalFilesDir()),
         mentees: {
           total: totalMentees,
           pending: pendingApplications,

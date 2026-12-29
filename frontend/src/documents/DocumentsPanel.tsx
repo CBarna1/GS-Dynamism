@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Download, FileText, Trash2, Upload } from 'lucide-react';
 import api from '../services/api';
 import { errorMessage } from '../components/cohorts/ui';
@@ -10,12 +10,16 @@ import { documentFrom, formatSize, type PortalDocument } from './types';
  * (admins: ?cohort_id=); `uploadFields` are sent with each upload; `targets` lets
  * a mentor share with one mentee instead of all.
  */
-export default function DocumentsPanel({ query = '', uploadFields = {}, canUpload = true, targets, intro }: {
+export default function DocumentsPanel({ query = '', uploadFields = {}, canUpload = true, targets, intro, onChange, header }: {
   query?: string;
   uploadFields?: Record<string, string | number>;
   canUpload?: boolean;
   targets?: Array<{ id: number; name: string }>;
   intro?: string;
+  /** Called after an upload or a delete. */
+  onChange?: () => void;
+  /** Shown above the upload form (e.g. the mentee's storage use). */
+  header?: ReactNode;
 }) {
   const [docs, setDocs] = useState<PortalDocument[] | null>(null);
   const [version, setVersion] = useState(0);
@@ -25,7 +29,10 @@ export default function DocumentsPanel({ query = '', uploadFields = {}, canUploa
   const [file, setFile] = useState<File | null>(null);
   const [target, setTarget] = useState('');
   const [saving, setSaving] = useState(false);
-  const reload = () => setVersion((v) => v + 1);
+  const reload = () => {
+    setVersion((v) => v + 1);
+    onChange?.();
+  };
 
   useEffect(() => {
     api.get(`/documents${query}`).then((res) => {
@@ -73,6 +80,7 @@ export default function DocumentsPanel({ query = '', uploadFields = {}, canUploa
   return (
     <div className="space-y-5">
       {intro && <p className="text-stone-600">{intro}</p>}
+      {header}
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800">{notice}</div>}
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">{error}</div>}
 

@@ -3,6 +3,7 @@
  * public/ under ROUND2_DIR/<cohort number>/<random name>; only admins can download them.
  */
 const crypto = require('crypto');
+const { assertDiskRoom } = require('./storage');
 const fs = require('fs');
 const path = require('path');
 const { CohortError } = require('./cohortService');
@@ -85,6 +86,7 @@ async function saveDocument(models, { token, kind, buffer, originalName }, now =
   const mime = detectType(buffer, originalName);
   if (!mime) throw new CohortError(400, 'Upload a PDF or Word document');
 
+  await assertDiskRoom(round2Dir(), buffer.length);
   const dir = path.join(round2Dir(), String(cohort.number));
   await fs.promises.mkdir(dir, { recursive: true });
   const storedName = `${crypto.randomUUID()}${extensionFor(mime)}`;
