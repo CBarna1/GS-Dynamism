@@ -21,3 +21,14 @@ describe('challenge helpers', () => {
     expect(boardCounts(board)).toEqual({ not_submitted: 1, submitted: 0, needs_work: 0, passed: 1 });
   });
 });
+
+describe('challengeCountsLine', () => {
+  it('lists the non-zero counts in a fixed order', async () => {
+    const { challengeCountsLine } = await import('./types');
+    expect(challengeCountsLine({ total: 4, passed: 1, waiting: 1, needs_work: 2, not_submitted: 0 }))
+      .toBe('1 passed · 1 waiting for grading · 2 need more work');
+    expect(challengeCountsLine({ total: 2, passed: 0, waiting: 0, needs_work: 1, not_submitted: 1 }))
+      .toBe('1 needs more work · 1 not handed in');
+    expect(challengeCountsLine({ total: 0, passed: 0, waiting: 0, needs_work: 0, not_submitted: 0 })).toBe('No challenges yet');
+  });
+});

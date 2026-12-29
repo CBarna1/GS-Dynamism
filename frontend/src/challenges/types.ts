@@ -69,3 +69,18 @@ export function boardCounts(board: Board): Record<SubmissionStatus, number> {
   for (const m of board.mentees) counts[submissionStatus(m.submission)] += 1;
   return counts;
 }
+
+/** A mentee's challenge counts by status, as the dashboards receive them. */
+export interface ChallengeCounts { total: number; passed: number; waiting: number; needs_work: number; not_submitted: number }
+
+/** The non-zero counts as one line, e.g. "1 passed · 1 waiting for grading". */
+export function challengeCountsLine(c: ChallengeCounts): string {
+  if (!c.total) return 'No challenges yet';
+  const parts = [
+    c.passed ? `${c.passed} passed` : '',
+    c.waiting ? `${c.waiting} waiting for grading` : '',
+    c.needs_work ? `${c.needs_work} need${c.needs_work === 1 ? 's' : ''} more work` : '',
+    c.not_submitted ? `${c.not_submitted} not handed in` : '',
+  ];
+  return parts.filter(Boolean).join(' · ');
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, Mail, MessageSquare, NotebookPen, Pencil, Phone, Trash2, TrendingUp, UsersRound } from 'lucide-react';
+import { ClipboardCheck, KeyRound, ListChecks, Mail, MessageSquare, NotebookPen, Pencil, Phone, Trash2, TrendingUp, UsersRound } from 'lucide-react';
+import { challengeCountsLine, formatDate, type ChallengeCounts } from '../../challenges/types';
 import api from '../../services/api';
 import { errorMessage } from '../../components/cohorts/ui';
 import ProgressNoteForm from '../components/ProgressNoteForm';
@@ -19,6 +20,10 @@ interface DashboardData {
   }>;
   recentProgress: Array<{ id: number; entry_date: string; description: string; status: string; notes: string | null; Mentee?: { first_name: string; last_name: string } }>;
   stats: { totalMentees: number; activePairings: number; progressUpdates: number };
+  challenges?: {
+    to_grade: Array<{ submission_id: number; challenge_id: number; challenge_title: string; mentee_id: number; mentee_name: string; submitted_at: string }>;
+    by_mentee: Record<number, ChallengeCounts>;
+  };
 }
 
 /** The mentor's home: their mentees, recent progress notes and profile. */
@@ -50,7 +55,7 @@ export default function MentorPortal() {
           <div className="grid gap-4 sm:grid-cols-3">
             <Stat label="Current mentees" value={data.stats.activePairings} />
             <Stat label="All-time mentees" value={data.stats.totalMentees} />
-            <Stat label="Recent progress notes" value={data.stats.progressUpdates} />
+            <Stat label="Work to grade" value={data.challenges?.to_grade.length ?? 0} />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-3">
@@ -65,6 +70,12 @@ export default function MentorPortal() {
                         <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">{menteeTypeLabel(match.Mentee?.applicant_status)}</p>
                         <p className="mt-1 text-lg font-semibold text-stone-900">{match.Mentee?.first_name} {match.Mentee?.last_name}</p>
                         <p className="text-xs text-stone-500">Paired {longDate(match.match_date)}</p>
+                        {match.Mentee && data.challenges?.by_mentee[match.Mentee.id] && (
+                          <p className="mt-2 flex items-start gap-1.5 text-xs text-stone-600">
+                            <ListChecks className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-500" aria-hidden="true" />
+                            <span>Challenges: {challengeCountsLine(data.challenges.by_mentee[match.Mentee.id])}</span>
+                          </p>
+                        )}
                         <div className="mt-3 space-y-1 text-sm">
                           {match.Mentee?.email && <a href={`mailto:${match.Mentee.email}`} className="flex items-center gap-2 text-stone-700 hover:text-orange-600"><Mail className="h-4 w-4" /> {match.Mentee.email}</a>}
                           {match.Mentee?.phone && <a href={`tel:${match.Mentee.phone}`} className="flex items-center gap-2 text-stone-700 hover:text-orange-600"><Phone className="h-4 w-4" /> {match.Mentee.phone}</a>}
@@ -90,6 +101,22 @@ export default function MentorPortal() {
                   <p className="mt-4 text-sm text-stone-500">Earlier mentees: {past.map((m) => `${m.Mentee?.first_name} ${m.Mentee?.last_name}`).join(', ')}</p>
                 )}
               </Card>
+
+              {data.challenges && data.challenges.to_grade.length > 0 && (
+                <Card title="Waiting for you to grade" Icon={ClipboardCheck} action={<Link to="/mentor/challenges" className="text-sm font-medium text-orange-600 hover:underline">Grade work</Link>}>
+                  <ul className="divide-y divide-stone-100">
+                    {data.challenges.to_grade.map((w) => (
+                      <li key={w.submission_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                        <div>
+                          <p className="font-medium text-stone-800">{w.challenge_title}</p>
+                          <p className="text-xs text-stone-500">{w.mentee_name} · handed in {formatDate(w.submitted_at)}</p>
+                        </div>
+                        <span className="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-semibold text-sky-800">Waiting for grading</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
 
               <Card title="Recent progress" Icon={TrendingUp}>
                 {actionError && <p className="mb-3 text-sm text-red-600">{actionError}</p>}

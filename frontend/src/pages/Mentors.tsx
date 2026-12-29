@@ -15,6 +15,7 @@ interface Mentor {
   last_name?: string;
   email?: string;
   User?: { first_name: string; last_name: string; email: string };
+  current_mentees?: string[];
 }
 
 const inputFocus = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -228,7 +229,7 @@ const Mentors = () => {
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  {['Name', 'Email', 'Expertise', 'Status', 'Actions'].map(h => (
+                  {['Name', 'Email', 'Expertise', 'Current mentees', 'Status', 'Actions'].map(h => (
                     <th key={h} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -244,6 +245,9 @@ const Mentors = () => {
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-500">
                       {mentor.expertise_areas || 'N/A'}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-700">
+                      {mentor.current_mentees?.length ? mentor.current_mentees.join(', ') : <span className="text-gray-400">None</span>}
                     </td>
                     <td className="px-6 py-4">
                       <span
@@ -304,7 +308,8 @@ const Mentors = () => {
                     {mentor.status}
                   </span>
                 </div>
-                <p className="text-sm text-gray-500 mb-4">{mentor.expertise_areas || 'No expertise listed'}</p>
+                <p className="text-sm text-gray-500 mb-1">{mentor.expertise_areas || 'No expertise listed'}</p>
+                <p className="text-sm text-gray-700 mb-4">Mentees: {mentor.current_mentees?.length ? mentor.current_mentees.join(', ') : 'None'}</p>
                 <div className="flex gap-2">
                   <button
                     onClick={() => openModal(mentor)}

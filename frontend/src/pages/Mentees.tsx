@@ -211,7 +211,7 @@ const Mentees = () => {
 
   const handleDelete = async (mentee: Mentee) => {
     if (!token) return;
-    if (!window.confirm(`Delete ${mentee.first_name} ${mentee.last_name}? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete ${displayName(mentee)} permanently? Their record, pairings, messages, progress notes, challenge work and documents are all removed. This cannot be undone.`)) return;
     try {
       await api.delete(`/mentees/${mentee.id}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -508,7 +508,15 @@ const Mentees = () => {
                           </td>
                           <td className="px-4 py-4 text-sm font-medium">
                             {mentee.anonymised_at ? (
-                              <span className="text-gray-400">Account closed</span>
+                              <div className="flex items-center gap-3">
+                                <span className="text-gray-400">Account closed</span>
+                                <button
+                                  onClick={() => handleDelete(mentee)}
+                                  className="font-semibold text-red-500 hover:text-red-700 transition whitespace-nowrap"
+                                >
+                                  Delete
+                                </button>
+                              </div>
                             ) : (
                             <div className="flex items-center gap-3">
                               <button
@@ -577,6 +585,14 @@ const Mentees = () => {
                         {mentee.anonymised_at ? '—' : mentee.goals || 'N/A'}
                       </p>
                     </div>
+                    {mentee.anonymised_at && (
+                      <button
+                        onClick={() => handleDelete(mentee)}
+                        className="w-full py-2 rounded-lg text-sm font-semibold text-red-600 border border-red-200 hover:bg-red-50 transition"
+                      >
+                        Delete permanently
+                      </button>
+                    )}
                     {!mentee.anonymised_at && (
                     <div className="flex gap-2">
                       <button

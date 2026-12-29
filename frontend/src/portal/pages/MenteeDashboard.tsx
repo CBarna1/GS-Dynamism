@@ -6,10 +6,12 @@ import Card, { EmptyState, Field, Stat } from '../components/Card';
 import { usePortalData } from '../usePortalData';
 import { PROGRESS_LABEL, PROGRESS_STYLE, longDate } from '../progressStatus';
 import type { Programme } from '../programme';
+import { StatusBadge } from '../../challenges/StatusChip';
+import { formatDate, type ChallengeCounts, type SubmissionStatus } from '../../challenges/types';
 
 interface DashboardData {
   programme?: Programme;
-  challenges?: { total: number; passed: number; ready: boolean };
+  challenges?: ChallengeCounts & { ready: boolean; pending: Array<{ id: number; title: string; due_at: string | null; status: SubmissionStatus }> };
   mentee: { first_name: string; last_name: string; email: string; phone: string | null; goals: string | null; graduated_at?: string | null };
   mentor: null | {
     phone: string | null; bio: string | null; expertise_areas: string | null;
@@ -60,9 +62,22 @@ export default function MenteeDashboard() {
               {challenges && challenges.total > 0 ? (
                 <>
                   <div className="grid grid-cols-2 gap-3">
-                    <Stat label="Passed" value={challenges.passed} />
-                    <Stat label="To go" value={challenges.total - challenges.passed} />
+                    <Stat label="Passed" value={`${challenges.passed} of ${challenges.total}`} />
+                    <Stat label="Waiting for grading" value={challenges.waiting} />
                   </div>
+                  {challenges.pending.length > 0 && (
+                    <ul className="mt-4 divide-y divide-stone-100 border-t border-stone-100">
+                      {challenges.pending.map((p) => (
+                        <li key={p.id} className="flex items-start justify-between gap-3 py-2.5">
+                          <div className="min-w-0">
+                            <Link to="/mentee/challenges" className="block truncate text-sm font-medium text-stone-800 hover:text-orange-600">{p.title}</Link>
+                            {p.due_at && p.status !== 'submitted' && <p className="text-xs text-stone-500">Due {formatDate(p.due_at)}</p>}
+                          </div>
+                          <StatusBadge status={p.status} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <p className="mt-3 text-sm text-stone-500">
                     {data.mentee.graduated_at ? 'You have graduated. Congratulations!' : challenges.ready ? 'All passed. The team will confirm your graduation.' : 'Pass every challenge to graduate.'}
                   </p>

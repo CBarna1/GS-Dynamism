@@ -2,6 +2,7 @@
 const express = require('express');
 const { authMiddleware } = require('../middleware/auth');
 const { User, Mentor, Match, ProgressEntry } = require('../models');
+const { mentorChallengeOverview } = require('../lib/challenges');
 
 const router = express.Router();
 
@@ -80,6 +81,11 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
         matches,
         recentProgress,
         stats,
+        challenges: await mentorChallengeOverview(
+          require('../models'),
+          mentor,
+          matches.filter((x) => x.status === 'active').map((x) => x.mentee_id),
+        ),
       },
     });
   } catch (error) {
