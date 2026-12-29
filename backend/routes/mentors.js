@@ -1,15 +1,15 @@
 const express = require('express');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
-const { Mentor, User, Match } = require('../models/index'); // ✅ Import from index
+const { Mentor, User, Match, Mentee } = require('../models/index'); // ✅ Import from index
 
 const router = express.Router();
 
 /**
  * @route   GET /api/mentors
  * @desc    Get all mentors with their user profile details
- * @access  Public (or protected depending on your needs)
+ * @access  Admin only (includes contact details)
  */
-router.get('/', async (req, res) => {
+router.get('/', authMiddleware, adminOnly, async (req, res) => {
   try {
     const mentors = await Mentor.findAll({
       include: [
@@ -21,7 +21,19 @@ router.get('/', async (req, res) => {
       ],
       order: [['created_at', 'DESC']]
     });
-    res.json({ success: true, data: mentors });
+    // Each mentor's current (active) mentees, by name
+    const active = await Match.findAll({
+      where: { status: 'active' },
+      attributes: ['mentor_id'],
+      include: [{ model: Mentee, as: 'Mentee', attributes: ['first_name', 'last_name'] }],
+    });
+    const namesByMentor = new Map();
+    active.forEach((x) => {
+      if (!x.Mentee) return;
+      namesByMentor.set(x.mentor_id, [...(namesByMentor.get(x.mentor_id) || []), `${x.Mentee.first_name} ${x.Mentee.last_name}`]);
+    });
+    const data = mentors.map((mentor) => ({ ...mentor.toJSON(), current_mentees: namesByMentor.get(mentor.id) || [] }));
+    res.json({ success: true, data });
   } catch (error) {
     console.error('FETCH ALL MENTORS ERROR:', error);
     res.status(500).json({ success: false, message: error.message });
@@ -33,7 +45,7 @@ router.get('/', async (req, res) => {
  * @desc    Get a single mentor's profile and their matches
  * @access  Public/Protected
  */
-router.get('/:id', async (req, res) => {
+router.get('/:id', authMiddleware, adminOnly, async (req, res) => {
   try {
     const mentor = await Mentor.findByPk(req.params.id, {
       include: [

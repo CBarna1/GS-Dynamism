@@ -42,4 +42,9 @@ const ChallengeSubmission = sequelize.define('ChallengeSubmission', {
   indexes: [{ unique: true, fields: ['challenge_id', 'mentee_id'] }],
 });
 
+// For lookups only (constraints: false adds no foreign key to the table)
+ChallengeSubmission.associate = (models) => {
+  ChallengeSubmission.belongsTo(models.Mentee, { foreignKey: 'mentee_id', as: 'Mentee', constraints: false });
+};
+
 module.exports = ChallengeSubmission;

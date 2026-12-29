@@ -92,6 +92,89 @@ async function challengeProgress(models, mentee) {
   return { total: challenges.length, passed, ready: challenges.length > 0 && passed === challenges.length };
 }
 
+/** A submission's status: not_submitted, submitted (waiting for grading), needs_work or passed. */
+function statusOf(sub) {
+  if (!sub) return 'not_submitted';
+  if (sub.passed === true) return 'passed';
+  if (sub.passed === false) return 'needs_work';
+  return 'submitted';
+}
+
+function countStatuses(statuses) {
+  return {
+    total: statuses.length,
+    passed: statuses.filter((x) => x === 'passed').length,
+    waiting: statuses.filter((x) => x === 'submitted').length,
+    needs_work: statuses.filter((x) => x === 'needs_work').length,
+    not_submitted: statuses.filter((x) => x === 'not_submitted').length,
+  };
+}
+
+const PENDING_ORDER = { needs_work: 0, not_submitted: 1, submitted: 2 };
+
+/**
+ * For the mentee dashboard: counts by status, whether all are passed, and the
+ * challenges still open (needs more work first, then not handed in, then waiting).
+ */
+async function challengeSummary(models, mentee) {
+  const challenges = await challengesForMentee(models, mentee);
+  const subs = challenges.length
+    ? await models.ChallengeSubmission.findAll({ where: { mentee_id: mentee.id, challenge_id: { [Op.in]: challenges.map((c) => c.id) } } })
+    : [];
+  const rows = challenges.map((c) => ({ c, status: statusOf(subs.find((x) => x.challenge_id === c.id)) }));
+  const counts = countStatuses(rows.map((r) => r.status));
+  const pending = rows
+    .filter((r) => r.status !== 'passed')
+    .sort((a, b) => PENDING_ORDER[a.status] - PENDING_ORDER[b.status])
+    .map(({ c, status }) => ({ id: c.id, title: c.title, due_at: c.due_at, status }));
+  return { ...counts, ready: counts.total > 0 && counts.passed === counts.total, pending };
+}
+
+/**
+ * For the mentor dashboard: work on this mentor's own challenges waiting for them to
+ * grade, and the challenge counts by status for each of the given mentee ids.
+ */
+async function mentorChallengeOverview(models, mentor, menteeIds) {
+  const byMentee = {};
+  const mentees = menteeIds.length ? await models.Mentee.findAll({ where: { id: { [Op.in]: menteeIds } } }) : [];
+  for (const mentee of mentees) {
+    const challenges = await challengesForMentee(models, mentee);
+    const subs = challenges.length
+      ? await models.ChallengeSubmission.findAll({ where: { mentee_id: mentee.id, challenge_id: { [Op.in]: challenges.map((c) => c.id) } } })
+      : [];
+    byMentee[mentee.id] = countStatuses(challenges.map((c) => statusOf(subs.find((x) => x.challenge_id === c.id))));
+  }
+  const own = await models.Challenge.findAll({ where: { mentor_id: mentor.id }, attributes: ['id', 'title'] });
+  const waiting = own.length
+    ? await models.ChallengeSubmission.findAll({
+      where: { challenge_id: { [Op.in]: own.map((c) => c.id) }, passed: null },
+      include: [{ model: models.Mentee, as: 'Mentee', attributes: ['id', 'first_name', 'last_name', 'anonymised_at'] }],
+      order: [['submitted_at', 'ASC']],
+    })
+    : [];
+  const toGrade = waiting
+    .filter((x) => x.Mentee && !x.Mentee.anonymised_at)
+    .map((x) => ({
+      submission_id: x.id,
+      challenge_id: x.challenge_id,
+      challenge_title: own.find((c) => c.id === x.challenge_id).title,
+      mentee_id: x.mentee_id,
+      mentee_name: `${x.Mentee.first_name} ${x.Mentee.last_name}`,
+      submitted_at: x.submitted_at,
+    }));
+  return { to_grade: toGrade, by_mentee: byMentee };
+}
+
+/** Programme (admin-set) work waiting for grading, for the admin dashboard. */
+async function programmeWorkToGrade(models) {
+  const programme = await models.Challenge.findAll({ where: { mentor_id: null }, attributes: ['id'] });
+  if (!programme.length) return 0;
+  return models.ChallengeSubmission.count({
+    where: { challenge_id: { [Op.in]: programme.map((c) => c.id) }, passed: null },
+    include: [{ model: models.Mentee, as: 'Mentee', where: { anonymised_at: null }, attributes: [] }],
+  });
+}
+
 async function cohortNumberFor(models, mentee) {
   if (!mentee.cohort_id) return null;
   return (await models.Cohort.findByPk(mentee.cohort_id))?.number ?? null;
@@ -261,6 +344,9 @@ module.exports = {
   challengesForMentee,
   menteesForChallenge,
   challengeProgress,
+  challengeSummary,
+  mentorChallengeOverview,
+  programmeWorkToGrade,
   submitWork,
   gradeSubmission,
   checkSubmission,
