@@ -4,6 +4,7 @@
 const { Op } = require('sequelize');
 const { CohortError, findCohort } = require('./cohortService');
 const { storeFile, removeFile, folderFor } = require('./portalFiles');
+const { assertMenteeRoom } = require('./storage');
 
 const PAIRING_STATUSES = ['active', 'completed'];
 
@@ -115,6 +116,7 @@ async function uploadDocument(models, user, { title, menteeId, cohortId, file })
     const mentee = await models.Mentee.findByPk(user.id);
     if (!mentee) throw new CohortError(404, 'Mentee not found');
     const cohort = mentee.cohort_id ? await models.Cohort.findByPk(mentee.cohort_id) : null;
+    await assertMenteeRoom(models, mentee.id, file.buffer.length);
     row = { owner_role: 'mentee', owner_id: mentee.id, cohort_id: mentee.cohort_id, folder: folderFor(cohort?.number) };
   } else if (user.role === 'mentor') {
     const mentor = await mentorProfile(models, user.id);

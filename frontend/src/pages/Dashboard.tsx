@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { AuthContext } from '../context/AuthContext';
+import { formatSize } from '../documents/types';
 
 interface DashboardStats {
   mentors: {
@@ -13,6 +14,7 @@ interface DashboardStats {
     pendingApplications?: number;
   };
   challenges?: { to_grade: number };
+  storage?: { uploaded_bytes: number; disk_free: number; disk_total: number; min_free_bytes: number; mentee_limit_bytes: number; low: boolean };
   mentees: { total: number; pending: number; approved: number; active: number; };
   matches: { total: number; active: number; completed: number; };
   progress: { total: number; recent: number; onTrack: number; needsAttention: number; milestonesCompleted: number; };
@@ -214,6 +216,31 @@ function Dashboard() {
           {stats?.challenges?.to_grade || 0} to grade
         </span>
       </Link>
+
+      {/* Storage */}
+      {stats?.storage && (
+        <div className={`mb-8 rounded-xl border p-6 shadow-md ${stats.storage.low ? 'border-amber-300 bg-amber-50' : 'border-gray-100 bg-white'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-bold text-gray-800">Storage</h2>
+            <p className="text-sm text-gray-600">
+              <span className="font-semibold text-gray-800">{formatSize(stats.storage.disk_free)}</span> free of {formatSize(stats.storage.disk_total)}
+            </p>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-gray-100">
+            <div className={`h-full rounded-full ${stats.storage.low ? 'bg-amber-500' : 'bg-orange-400'}`}
+              style={{ width: `${Math.min(100, Math.round(((stats.storage.disk_total - stats.storage.disk_free) / Math.max(1, stats.storage.disk_total)) * 100))}%` }} />
+          </div>
+          <p className="mt-3 text-sm text-gray-600">
+            Uploaded files (challenge work, documents, Round 2 CVs) use {formatSize(stats.storage.uploaded_bytes)}.
+            Each mentee can store up to {formatSize(stats.storage.mentee_limit_bytes)}, and uploads pause if free space drops below {formatSize(stats.storage.min_free_bytes)}.
+          </p>
+          {stats.storage.low && (
+            <p className="mt-2 text-sm font-semibold text-amber-800">
+              Space is running low. Ending finished cohorts frees their files; ask your developer about more storage.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Mentor Status */}
       <div className="bg-white rounded-xl shadow-md p-6 mb-8 border border-gray-100">

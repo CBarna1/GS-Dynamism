@@ -7,8 +7,15 @@ const docs = require('../lib/documents');
 const { sendStoredFile } = require('../lib/portalFiles');
 const { handle, singleUpload, uploadedFile } = require('../lib/routeHelpers');
 
+const storage = require('../lib/storage');
 const router = express.Router();
 router.use(authMiddleware);
+
+// GET /api/documents/usage - a mentee's storage used and their limit, in bytes
+router.get('/usage', requireRole('mentee'), handle(async (req) => ({
+  used: await storage.menteeUsage(models, req.user.id),
+  limit: storage.menteeLimitBytes(),
+})));
 
 router.get('/', handle((req) => docs.listDocuments(models, req.user, { cohortId: req.query.cohort_id })));
 

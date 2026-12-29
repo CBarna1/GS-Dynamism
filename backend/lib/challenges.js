@@ -11,6 +11,7 @@
 const { Op } = require('sequelize');
 const { CohortError } = require('./cohortService');
 const { storeFile, removeFile } = require('./portalFiles');
+const { assertMenteeRoom } = require('./storage');
 
 const ACCEPTED = ['approved', 'active'];
 const PAIRING_STATUSES = ['active', 'completed'];
@@ -191,8 +192,13 @@ async function submitWork(models, { mentee, challengeId, body, file }, now = new
   if (text.length > MAX_TEXT) throw new CohortError(400, 'Your answer is too long');
   const existing = await models.ChallengeSubmission.findOne({ where: { challenge_id: challenge.id, mentee_id: mentee.id } });
   if (existing?.passed) throw new CohortError(409, 'This challenge is already passed');
+  // One hand-in: it is locked until graded, and can be replaced only after "needs more work"
+  if (existing && existing.passed !== false) {
+    throw new CohortError(409, 'You have already handed this in. You can hand in again only if it is marked as needing more work.');
+  }
   if (!text && !file?.buffer && !existing?.stored_name) throw new CohortError(400, 'Write your answer or attach a file');
 
+  if (file?.buffer) await assertMenteeRoom(models, mentee.id, file.buffer.length, existing?.stored_name ? Number(existing.size || 0) : 0);
   const cohortNumber = await cohortNumberFor(models, mentee);
   const stored = file?.buffer ? await storeFile({ buffer: file.buffer, originalName: file.originalName, cohortNumber }) : null;
   const fields = {
