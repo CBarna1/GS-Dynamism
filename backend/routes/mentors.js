@@ -1,6 +1,11 @@
 const express = require('express');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
-const { Mentor, User, Match, Mentee } = require('../models/index'); // ✅ Import from index
+const models = require('../models/index');
+const emailService = require('../services/emailService');
+const { createMentor, updateMentor } = require('../lib/mentors');
+const { handle } = require('../lib/routeHelpers');
+
+const { Mentor, User, Match, Mentee } = models;
 
 const router = express.Router();
 
@@ -69,23 +74,23 @@ router.get('/:id', authMiddleware, adminOnly, async (req, res) => {
 });
 
 /**
- * @route   PUT /api/mentors/:id
- * @desc    Update mentor profile (Admin Only)
+ * @route   POST /api/mentors
+ * @desc    Add a mentor: creates their account and emails a link to choose a password (Admin Only)
  */
-router.put('/:id', authMiddleware, adminOnly, async (req, res) => {
-  try {
-    const mentor = await Mentor.findByPk(req.params.id);
-    if (!mentor) {
-      return res.status(404).json({ success: false, message: 'Mentor not found' });
-    }
+router.post('/', authMiddleware, adminOnly, handle(async (req) => {
+  const result = await createMentor(models, req.body || {}, emailService);
+  return {
+    ...result.mentor,
+    email_sent: result.emailSent,
+    ...(result.emailSent ? {} : { email_warning: `The welcome email could not be sent: ${result.emailError || 'unknown error'}` }),
+  };
+}, 201));
 
-    await mentor.update(req.body);
-    res.json({ success: true, message: 'Mentor updated successfully', data: mentor });
-  } catch (error) {
-    console.error('UPDATE MENTOR ERROR:', error);
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
+/**
+ * @route   PUT /api/mentors/:id
+ * @desc    Update mentor profile, name and email (Admin Only)
+ */
+router.put('/:id', authMiddleware, adminOnly, handle(async (req) => updateMentor(models, req.params.id, req.body || {})));
 
 /**
  * @route   DELETE /api/mentors/:id

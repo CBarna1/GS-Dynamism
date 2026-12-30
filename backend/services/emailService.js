@@ -367,7 +367,41 @@ const sendSupervisorWelcomeEmail = async (email, name, link) => sendEmail(
   `
 );
 
+// Welcome a mentor added by an admin with a link to choose their password (7 days)
+const sendMentorWelcomeEmail = async (email, name, link) => sendEmail(
+  email,
+  'Your Guiding Stars mentor account',
+  `
+  <!DOCTYPE html>
+  <html>
+  <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
+      <div style="background-color: #666565; color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0;">
+        <img src="https://guidingstarszm.com/img/HORIZONTAL.png" alt="Guiding Stars" width="200" style="width:200px;max-width:100%;height:auto;margin:0 auto 10px;display:block;">
+        <h1 style="margin: 0;">Welcome, Mentor</h1>
+      </div>
+      <div style="background-color: white; padding: 30px; border-radius: 0 0 8px 8px;">
+        <h2>Hello ${escapeHtml(name || 'there')},</h2>
+        <p>You have been added as a mentor at Guiding Stars. In the portal you will see your mentees, grade their challenge work, keep progress notes and share documents.</p>
+        <p>Choose your password to get started:</p>
+        <div style="text-align: center;">
+          <a href="${link}" style="display: inline-block; padding: 15px 30px; background: linear-gradient(135deg, #FF9148, #E8722E); color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; font-weight: bold;">Choose My Password</a>
+        </div>
+        <p><strong>This link expires in 7 days</strong> and can only be used once. After that, use "Forgot password" on the mentor login page.</p>
+        <p>Best regards,<br><strong>The Guiding Stars Team</strong></p>
+      </div>
+      <div style="text-align: center; margin-top: 20px; color: #7f8c8d; font-size: 12px;">
+        <p>This is an automated message. Please do not reply to this email.</p>
+        <p>&copy; ${new Date().getFullYear()} Guiding Stars. All rights reserved.</p>
+      </div>
+    </div>
+  </body>
+  </html>
+  `
+);
+
 module.exports = {
+  sendMentorWelcomeEmail,
   sendSupervisorWelcomeEmail,
   sendShortlistEmail,
   formatZambiaTime,

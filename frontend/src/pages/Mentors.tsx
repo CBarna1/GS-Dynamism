@@ -37,7 +37,6 @@ const Mentors = () => {
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedMentor, setSelectedMentor] = useState<Mentor | null>(null);
   const [formData, setFormData] = useState({
-    user_id: '',
     phone: '',
     bio: '',
     expertise_areas: '',
@@ -68,7 +67,6 @@ const Mentors = () => {
       setIsEditMode(true);
       setSelectedMentor(mentor);
       setFormData({
-        user_id: mentor.user_id?.toString() || '',
         phone: mentor.phone || '',
         bio: mentor.bio || '',
         expertise_areas: mentor.expertise_areas || '',
@@ -81,7 +79,7 @@ const Mentors = () => {
     } else {
       setIsEditMode(false);
       setSelectedMentor(null);
-      setFormData({ user_id: '1', phone: '', bio: '', expertise_areas: '', availability: '', status: 'active', first_name: '', last_name: '', email: '' });
+      setFormData({ phone: '', bio: '', expertise_areas: '', availability: '', status: 'active', first_name: '', last_name: '', email: '' });
     }
     setIsModalOpen(true);
   };
@@ -96,16 +94,27 @@ const Mentors = () => {
     setSubmitLoading(true);
     setError('');
     try {
+      let warning = '';
+      let done = 'Mentor updated successfully!';
       if (isEditMode && selectedMentor) {
         await api.put(`/mentors/${selectedMentor.id}`, formData);
-        setSuccess('Mentor updated successfully!');
       } else {
-        await api.post('/mentors', formData);
-        setSuccess('Mentor created successfully!');
+        const res = await api.post('/mentors', formData);
+        const added = res.data.data;
+        done = `Mentor added. ${formData.email} has been sent a link to choose their password (valid for 7 days).`;
+        if (!added?.email_sent) {
+          warning = `Mentor added. ${added?.email_warning || 'The welcome email could not be sent'}. They can use "Forgot password" on the mentor login page.`;
+        }
       }
       setIsModalOpen(false);
-      fetchMentors();
-      setTimeout(() => setSuccess(''), 3000);
+      // Reload first: loading the list clears any old message
+      await fetchMentors();
+      if (warning) {
+        setError(warning);
+      } else {
+        setSuccess(done);
+        setTimeout(() => setSuccess(''), 6000);
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to save mentor');
     } finally {
@@ -356,11 +365,11 @@ const Mentors = () => {
                   </div>
 
                   <form onSubmit={handleSubmit} className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">User ID *</label>
-                      <input type="number" name="user_id" value={formData.user_id} onChange={handleInputChange}
-                        className={inputClass} onFocus={inputFocus} onBlur={inputBlur} required />
-                    </div>
+                    {!isEditMode && (
+                      <p className="text-sm text-gray-600">
+                        We will email the mentor a link to choose their password. The link works for 7 days.
+                      </p>
+                    )}
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       {[
@@ -369,7 +378,7 @@ const Mentors = () => {
                         { name: 'email', label: 'Email', placeholder: 'email@example.com' },
                       ].map(field => (
                         <div key={field.name}>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">{field.label}</label>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">{field.label} *</label>
                           <input
                             type={field.name === 'email' ? 'email' : 'text'}
                             name={field.name}
@@ -379,6 +388,7 @@ const Mentors = () => {
                             onFocus={inputFocus}
                             onBlur={inputBlur}
                             placeholder={field.placeholder}
+                            required
                           />
                         </div>
                       ))}
