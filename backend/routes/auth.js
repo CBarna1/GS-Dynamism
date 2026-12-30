@@ -2,7 +2,10 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const { User, Mentee } = require('../models');
+const models = require('../models');
+const { approveMentee, awaitingPassword } = require('../lib/approval');
+
+const { User, Mentee } = models;
 const { sendPasswordResetEmail } = require('../services/emailService');
 const { authMiddleware } = require('../middleware/auth');
 const { accountBaseUrl } = require('../config/hosts');
@@ -202,6 +205,9 @@ router.post('/forgot-password', async (req, res) => {
       // Only mentees who have already activated their account have a password to reset
       if (mentee && mentee.password_hash && mentee.application_status === 'active') {
         targets.push({ account: mentee, kind: 'mentee', name: mentee.first_name });
+      } else if (awaitingPassword(mentee)) {
+        // Accepted but never chose a password (the welcome link may have run out): send a fresh one
+        await approveMentee(models, mentee);
       }
     }
 
