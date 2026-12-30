@@ -160,7 +160,7 @@ exports.activateAccount = async (req, res) => {
     });
 
     if (!mentee) {
-      return res.status(400).json({ success: false, message: 'Invalid or expired activation link.' });
+      return res.status(400).json({ success: false, message: 'This link has expired or has already been used. Use "Forgot password" on the mentee login page to get a new one.' });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);

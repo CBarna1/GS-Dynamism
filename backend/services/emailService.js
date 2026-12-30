@@ -75,7 +75,7 @@ const sendWelcomeEmail = async (menteeEmail, menteeName, activationToken) => {
             <div style="text-align: center;">
               <a href="${activationLink}" class="button">Set My Password</a>
             </div>
-            <p><strong>This activation link will expire in 7 days.</strong></p>
+            <p><strong>This activation link will expire in 7 days.</strong> If it runs out, use "Forgot password" on the mentee login page and we will send you a new one.</p>
             <p>Once you set your password, you will be able to:</p>
             <ul>
               <li>✓ Access your mentee dashboard</li>

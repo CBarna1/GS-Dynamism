@@ -18,4 +18,18 @@ async function approveMentee(models, mentee, now = new Date(), { sendWelcome } =
   return result?.success ? { success: true } : { success: false, error: result?.error || 'Email could not be sent' };
 }
 
-module.exports = { approveMentee, LINK_DAYS };
+/** Accepted mentees who have not chosen a password yet (and whose record is not closed). */
+const awaitingPassword = (mentee) => Boolean(mentee && mentee.application_status === 'approved' && !mentee.anonymised_at);
+
+/** A fresh 7-day set-password link and welcome email; the previous link stops working. */
+async function resendWelcome(models, menteeId, options) {
+  const { CohortError } = require('./cohortService');
+  const mentee = await models.Mentee.findByPk(menteeId);
+  if (!mentee) throw new CohortError(404, 'Mentee not found');
+  if (!awaitingPassword(mentee)) {
+    throw new CohortError(409, 'A welcome link can only be sent to accepted mentees who have not set their password yet');
+  }
+  return approveMentee(models, mentee, new Date(), options);
+}
+
+module.exports = { approveMentee, resendWelcome, awaitingPassword, LINK_DAYS };

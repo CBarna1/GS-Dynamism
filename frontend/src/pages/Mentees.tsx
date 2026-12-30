@@ -224,6 +224,29 @@ const Mentees = () => {
     }
   };
 
+  // Accepted, but they have not chosen a password yet
+  const awaitingPassword = (m: Mentee) => m.application_status === 'approved' && !m.anonymised_at;
+
+  const handleResendWelcome = async (mentee: Mentee) => {
+    if (!token) return;
+    setError('');
+    setSuccess('');
+    try {
+      const res = await api.post(`/mentees/${mentee.id}/resend-welcome`, {}, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.data.data?.email_sent) {
+        setSuccess(`A new welcome link has been sent to ${mentee.email}. It works for 7 days, and any earlier link no longer works.`);
+        setTimeout(() => setSuccess(''), 6000);
+      } else {
+        setError(res.data.data?.email_warning || 'The welcome email could not be sent.');
+      }
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      setError('Failed to resend: ' + (e.response?.data?.message || e.message));
+    }
+  };
+
   const statusBadgeStyle = (status: string) => {
     switch (status) {
       case 'active':   return { background: 'rgba(255,145,72,0.15)', color: '#E8722E' };
@@ -518,7 +541,7 @@ const Mentees = () => {
                                 </button>
                               </div>
                             ) : (
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                               <button
                                 onClick={() => openModal(mentee)}
                                 className="font-semibold transition whitespace-nowrap"
@@ -532,6 +555,15 @@ const Mentees = () => {
                               >
                                 View / Update
                               </button>
+                              {awaitingPassword(mentee) && (
+                                <button
+                                  onClick={() => handleResendWelcome(mentee)}
+                                  className="font-semibold text-gray-600 hover:text-gray-900 transition whitespace-nowrap"
+                                  title="Email a new 7-day link to choose their password"
+                                >
+                                  Resend link
+                                </button>
+                              )}
                               <button
                                 onClick={() => handleDelete(mentee)}
                                 className="font-semibold text-red-500 hover:text-red-700 transition whitespace-nowrap"
@@ -602,6 +634,15 @@ const Mentees = () => {
                       >
                         View / Update
                       </button>
+                      {awaitingPassword(mentee) && (
+                        <button
+                          onClick={() => handleResendWelcome(mentee)}
+                          className="px-3 py-2 rounded-lg text-sm font-semibold text-gray-700 border border-gray-300 hover:bg-gray-50 transition"
+                          title="Email a new 7-day link to choose their password"
+                        >
+                          Resend link
+                        </button>
+                      )}
                       <button
                         onClick={() => handleDelete(mentee)}
                         className="px-4 py-2 rounded-lg text-sm font-semibold text-red-600 border border-red-200 hover:bg-red-50 transition"
