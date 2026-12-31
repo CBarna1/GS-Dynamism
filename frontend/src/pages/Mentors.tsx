@@ -122,6 +122,25 @@ const Mentors = () => {
     }
   };
 
+  const handleDelete = async (mentor: Mentor) => {
+    const name = `${mentor.first_name || mentor.User?.first_name} ${mentor.last_name || mentor.User?.last_name}`;
+    if (mentor.current_mentees?.length) {
+      setError(`${name} is still paired with ${mentor.current_mentees.join(', ')}. End or change these pairings on the Matches page first.`);
+      return;
+    }
+    if (!window.confirm(`Delete ${name} permanently? Their login, profile, past pairings and messages, the progress notes they wrote, their documents and the challenges they set (with mentees' hand-ins to them) are all removed. This cannot be undone.`)) return;
+    setError('');
+    try {
+      await api.delete(`/mentors/${mentor.id}`);
+      await fetchMentors();
+      setSuccess(`${name} has been deleted.`);
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (err) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      setError(e.response?.data?.message || 'Failed to delete mentor');
+    }
+  };
+
   const handleDeactivate = async (mentor: Mentor) => {
     const name = `${mentor.first_name || mentor.User?.first_name} ${mentor.last_name || mentor.User?.last_name}`;
     if (!window.confirm(`Deactivate ${name}?`)) return;
@@ -283,11 +302,17 @@ const Mentors = () => {
                       {mentor.status === 'active' && (
                         <button
                           onClick={() => handleDeactivate(mentor)}
-                          className="text-red-500 hover:text-red-700 transition"
+                          className="text-gray-600 hover:text-gray-900 transition"
                         >
                           Deactivate
                         </button>
                       )}
+                      <button
+                        onClick={() => handleDelete(mentor)}
+                        className="font-semibold text-red-500 hover:text-red-700 transition"
+                      >
+                        Delete
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -330,11 +355,17 @@ const Mentors = () => {
                   {mentor.status === 'active' && (
                     <button
                       onClick={() => handleDeactivate(mentor)}
-                      className="flex-1 bg-red-50 text-red-600 py-2 rounded-lg hover:bg-red-100 transition text-sm font-medium"
+                      className="flex-1 bg-gray-100 text-gray-700 py-2 rounded-lg hover:bg-gray-200 transition text-sm font-medium"
                     >
                       Deactivate
                     </button>
                   )}
+                  <button
+                    onClick={() => handleDelete(mentor)}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold text-red-600 border border-red-200 hover:bg-red-50 transition"
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
             ))}
