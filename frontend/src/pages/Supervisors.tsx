@@ -21,6 +21,7 @@ export default function Supervisors() {
   const [notice, setNotice] = useState('');
   const [form, setForm] = useState({ first_name: '', last_name: '', email: '' });
   const [showForm, setShowForm] = useState(false);
+  const [notify, setNotify] = useState(true);
 
   // Bumping `version` reloads the page data
   const [version, setVersion] = useState(0);
@@ -29,7 +30,7 @@ export default function Supervisors() {
     api.get('/supervisors').then((res) => {
       setSupervisors(res.data.data.supervisors);
       setMentees(res.data.data.mentees);
-      setError('');
+      // No setError('') here: a reload follows every action and must not wipe its warning
     }).catch((err) => setError(errorMessage(err, 'Could not load supervisors.')));
   }, [version]);
 
@@ -37,8 +38,10 @@ export default function Supervisors() {
     setError('');
     try {
       const res = await action() as { data?: { data?: { email_warning?: string } } };
-      if (res?.data?.data?.email_warning) setError(res.data.data.email_warning);
-      setNotice(message);
+      const warning = res?.data?.data?.email_warning;
+      // A warning replaces the success message, which would claim the email went out
+      if (warning) setError(warning);
+      setNotice(warning ? '' : message);
       load();
       return true;
     } catch (err) {
@@ -55,8 +58,13 @@ export default function Supervisors() {
     }
   };
 
-  const assign = (menteeId: number, supervisorId: string) =>
-    run(() => api.put('/supervisors/assign', { mentee_id: menteeId, supervisor_id: supervisorId ? Number(supervisorId) : null }), 'Supervisor updated.');
+  const assign = (menteeId: number, supervisorId: string) => {
+    const emailing = notify && Boolean(supervisorId);
+    return run(
+      () => api.put('/supervisors/assign', { mentee_id: menteeId, supervisor_id: supervisorId ? Number(supervisorId) : null, notify: emailing }),
+      emailing ? 'Supervisor assigned. The supervisor and the mentee have been emailed.' : 'Supervisor updated.',
+    );
+  };
 
   const nameOf = (id: number | null) => {
     const s = supervisors.find((x) => x.id === id);
@@ -132,7 +140,13 @@ export default function Supervisors() {
         </div>
 
         <section className="overflow-x-auto rounded-2xl bg-white shadow">
-          <h3 className="px-5 pt-5 font-semibold text-gray-900">Assign mentees</h3>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
+            <h3 className="font-semibold text-gray-900">Assign mentees</h3>
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+              Email the supervisor and mentee when I assign a supervisor
+            </label>
+          </div>
           <table className="mt-3 w-full min-w-[520px] text-left text-sm">
             <thead className="border-b bg-gray-50 text-xs uppercase text-gray-500">
               <tr><th className="px-5 py-3">Mentee</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Supervisor</th></tr>

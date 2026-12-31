@@ -75,8 +75,8 @@ async function assignableMentees(models) {
   return mentees.map((m) => ({ id: m.id, name: menteeName(m), supervisor_id: m.supervisor_id, applicant_status: m.applicant_status, cohort_id: m.cohort_id }));
 }
 
-/** Gives a mentee a supervisor (or none). At most 4 mentees each. */
-async function assignSupervisor(models, { menteeId, supervisorId }) {
+/** Gives a mentee a supervisor (or none). At most 4 mentees each. With notify, a new pairing is emailed to both. */
+async function assignSupervisor(models, { menteeId, supervisorId, notify = false }, emailService = null) {
   const mentee = await models.Mentee.findByPk(menteeId);
   if (!isAccepted(mentee)) throw new CohortError(404, 'Mentee not found');
   if (supervisorId == null || supervisorId === '') {
@@ -89,7 +89,21 @@ async function assignSupervisor(models, { menteeId, supervisorId }) {
   const count = await models.Mentee.count({ where: { supervisor_id: supervisor.id, anonymised_at: null } });
   if (count >= MAX_MENTEES) throw new CohortError(409, `A supervisor can look after at most ${MAX_MENTEES} mentees`);
   await mentee.update({ supervisor_id: supervisor.id });
-  return { supervisor_id: supervisor.id };
+  if (!notify || !emailService) return { supervisor_id: supervisor.id };
+
+  // A failed email never undoes the assignment
+  let results = null;
+  try {
+    results = await emailService.sendSupervisorPairingEmails({ supervisor, mentee });
+  } catch (err) {
+    results = { supervisor: { success: false, error: err.message }, mentee: { success: false, error: err.message } };
+  }
+  const failed = [['supervisor', `${supervisor.first_name} ${supervisor.last_name}`], ['mentee', menteeName(mentee)]]
+    .filter(([side]) => !results?.[side]?.success)
+    .map(([side, name]) => `${name} (${results?.[side]?.error || 'unknown error'})`);
+  return failed.length
+    ? { supervisor_id: supervisor.id, emails_sent: false, email_warning: `Supervisor assigned, but the email could not be sent to ${failed.join(' and ')}.` }
+    : { supervisor_id: supervisor.id, emails_sent: true };
 }
 
 /** Removes a supervisor account; their mentees are left without a supervisor. */
