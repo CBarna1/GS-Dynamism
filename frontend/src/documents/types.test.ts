@@ -14,6 +14,7 @@ describe('documents', () => {
   it('says who shared a document', () => {
     expect(documentFrom(doc({}))).toBe('Grace Phiri (mentee)');
     expect(documentFrom(doc({ owner_role: 'mentor', owner_name: 'Tom Banda', for_mentee: 'Grace Phiri' }))).toBe('Tom Banda (mentor), for Grace Phiri');
+    expect(documentFrom(doc({ owner_role: 'mentor', owner_name: 'Tom Banda' }))).toBe('Tom Banda (mentor), for all their mentees');
     expect(documentFrom(doc({ owner_role: 'admin' }))).toBe('Guiding Stars team');
   });
 });

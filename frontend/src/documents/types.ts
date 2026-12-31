@@ -22,7 +22,7 @@ export function formatSize(bytes: number): string {
 export function documentFrom(doc: PortalDocument): string {
   const who = doc.owner_name || 'Unknown';
   if (doc.owner_role === 'admin') return 'Guiding Stars team';
-  if (doc.owner_role === 'mentor') return doc.for_mentee ? `${who} (mentor), for ${doc.for_mentee}` : `${who} (mentor)`;
+  if (doc.owner_role === 'mentor') return doc.for_mentee ? `${who} (mentor), for ${doc.for_mentee}` : `${who} (mentor), for all their mentees`;
   return `${who} (mentee)`;
 }
 
