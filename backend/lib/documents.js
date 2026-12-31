@@ -24,12 +24,24 @@ const openMentees = (models, ids) => (ids.length
   ? models.Mentee.findAll({ where: { id: { [Op.in]: ids }, anonymised_at: null }, attributes: ['id', 'cohort_id'] })
   : []);
 
+/**
+ * The cohort a mentor's "all my mentees" document belongs to: that of their current
+ * mentees (newest open cohort if they span two). Null when they have none.
+ */
+async function mentorCohort(models, mentorId) {
+  const mentees = await openMentees(models, await pairedMenteeIds(models, mentorId));
+  const ids = [...new Set(mentees.map((x) => x.cohort_id).filter(Boolean))];
+  if (!ids.length) return null;
+  const cohorts = await models.Cohort.findAll({ where: { id: { [Op.in]: ids }, ended_at: null }, order: [['number', 'DESC']] });
+  return cohorts[0] || null;
+}
+
 /** The `where` for every document this account may see (admins: one cohort). */
 async function visibleWhere(models, user, { cohortId } = {}) {
   if (user.role === 'admin') {
     const cohort = await findCohort(models, cohortId);
     const ids = (await models.Mentee.findAll({ where: { cohort_id: cohort.id }, attributes: ['id'], raw: true })).map((m) => m.id);
-    return { [Op.or]: [{ owner_role: 'admin', cohort_id: cohort.id }, ...(ids.length ? [{ mentee_id: { [Op.in]: ids } }, { owner_role: 'mentee', owner_id: { [Op.in]: ids } }] : [])] };
+    return { [Op.or]: [{ owner_role: 'admin', cohort_id: cohort.id }, { owner_role: 'mentor', mentee_id: null, cohort_id: cohort.id }, ...(ids.length ? [{ mentee_id: { [Op.in]: ids } }, { owner_role: 'mentee', owner_id: { [Op.in]: ids } }] : [])] };
   }
   if (user.role === 'mentee') {
     const mentee = await models.Mentee.findByPk(user.id);
@@ -121,15 +133,18 @@ async function uploadDocument(models, user, { title, menteeId, cohortId, file })
   } else if (user.role === 'mentor') {
     const mentor = await mentorProfile(models, user.id);
     if (!mentor) throw new CohortError(403, 'Mentor profile not found');
-    let folder = folderFor(null);
     let target = null;
+    let cohort;
     if (menteeId) {
       if (!(await pairedMenteeIds(models, mentor.id)).includes(Number(menteeId))) throw new CohortError(403, 'This mentee is not paired with you');
       target = await models.Mentee.findByPk(menteeId);
-      const cohort = target?.cohort_id ? await models.Cohort.findByPk(target.cohort_id) : null;
-      folder = folderFor(cohort?.number);
+      cohort = target?.cohort_id ? await models.Cohort.findByPk(target.cohort_id) : null;
+    } else {
+      // For all their mentees: filed with their cohort, so admins see it and ending the cohort removes it
+      cohort = await mentorCohort(models, mentor.id);
+      if (!cohort) throw new CohortError(409, 'You have no mentees yet. You can share documents once you are paired with a mentee.');
     }
-    row = { owner_role: 'mentor', owner_id: user.id, mentor_id: mentor.id, mentee_id: target?.id ?? null, cohort_id: target?.cohort_id ?? null, folder };
+    row = { owner_role: 'mentor', owner_id: user.id, mentor_id: mentor.id, mentee_id: target?.id ?? null, cohort_id: cohort?.id ?? null, folder: folderFor(cohort?.number) };
   } else if (user.role === 'admin') {
     const cohort = await findCohort(models, cohortId);
     if (cohort.ended_at) throw new CohortError(409, `Cohort ${cohort.number} has ended`);
@@ -160,4 +175,4 @@ async function deleteMenteeDocumentsInPortal(models, mentee) {
   await models.PortalDocument.destroy({ where: { id: { [Op.in]: docs.map((d) => d.id) } } });
 }
 
-module.exports = { listDocuments, findVisible, uploadDocument, deleteDocument, deleteMenteeDocumentsInPortal };
+module.exports = { mentorCohort, listDocuments, findVisible, uploadDocument, deleteDocument, deleteMenteeDocumentsInPortal };

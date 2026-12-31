@@ -64,7 +64,8 @@ test('each person sees only what is meant for them', async () => {
   assert.deepEqual(await titles(as(tomUser)), ['Cohort 7 handbook', 'For Grad only', 'My CV', 'Reading list']);
   assert.deepEqual(await titles(as(annUser)), []);
   assert.deepEqual(await titles(as(sup)), ['Cohort 7 handbook', 'My CV']);
-  assert.deepEqual(await titles(admin(), `?cohort_id=${c7.id}`), ['Cohort 7 handbook', 'For Grad only', 'My CV']);
+  assert.deepEqual(await titles(admin(), `?cohort_id=${c7.id}`), ['Cohort 7 handbook', 'For Grad only', 'My CV', 'Reading list']);
+  assert.deepEqual(await titles(admin(), `?cohort_id=${c8.id}`), ['Cohort 8 handbook']);
 });
 
 test('downloads follow the same rule', async () => {
