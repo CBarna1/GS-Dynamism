@@ -2,7 +2,7 @@ const express = require('express');
 const { authMiddleware, adminOnly } = require('../middleware/auth');
 const models = require('../models/index');
 const emailService = require('../services/emailService');
-const { createMentor, updateMentor } = require('../lib/mentors');
+const { createMentor, updateMentor, deleteMentor } = require('../lib/mentors');
 const { handle } = require('../lib/routeHelpers');
 
 const { Mentor, User, Match, Mentee } = models;
@@ -94,21 +94,11 @@ router.put('/:id', authMiddleware, adminOnly, handle(async (req) => updateMentor
 
 /**
  * @route   DELETE /api/mentors/:id
- * @desc    Delete a mentor (Admin Only)
+ * @desc    Delete a mentor and everything of theirs; refused while they have current mentees (Admin Only)
  */
-router.delete('/:id', authMiddleware, adminOnly, async (req, res) => {
-  try {
-    const mentor = await Mentor.findByPk(req.params.id);
-    if (!mentor) {
-      return res.status(404).json({ success: false, message: 'Mentor not found' });
-    }
-
-    await mentor.destroy();
-    res.json({ success: true, message: 'Mentor deleted successfully' });
-  } catch (error) {
-    console.error('DELETE MENTOR ERROR:', error);
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
+router.delete('/:id', authMiddleware, adminOnly, handle(async (req) => {
+  await deleteMentor(models, req.params.id);
+  return { deleted: true };
+}));
 
 module.exports = router;

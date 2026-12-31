@@ -7,6 +7,9 @@ const bcrypt = require('bcryptjs');
 const { CohortError } = require('./cohortService');
 const { createResetToken } = require('./passwordLinks');
 const { accountBaseUrl } = require('../config/hosts');
+const { Op } = require('sequelize');
+const { deleteChallenge } = require('./challenges');
+const { removeFile } = require('./portalFiles');
 
 const WELCOME_LINK_TTL = '7d';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -90,4 +93,40 @@ async function updateMentor(models, id, body) {
   return mentor;
 }
 
-module.exports = { createMentor, updateMentor };
+/**
+ * Deletes a mentor for good: their login, profile, past pairings and those pairings'
+ * messages, the progress notes they wrote, their documents and the challenges they set
+ * (with mentees' hand-ins and files). Refused while they still have current mentees.
+ */
+async function deleteMentor(models, id) {
+  const mentor = await models.Mentor.findByPk(id);
+  if (!mentor) throw new CohortError(404, 'Mentor not found');
+  const current = await models.Match.findAll({
+    where: { mentor_id: mentor.id, status: 'active' },
+    include: [{ model: models.Mentee, as: 'Mentee', attributes: ['first_name', 'last_name'] }],
+  });
+  if (current.length) {
+    const names = current.map((x) => (x.Mentee ? `${x.Mentee.first_name} ${x.Mentee.last_name}` : 'a mentee')).join(', ');
+    throw new CohortError(409, `This mentor is still paired with ${names}. End or change these pairings on the Matches page first.`);
+  }
+
+  // Files first (outside the transaction); a file that cannot be removed is only logged
+  for (const challenge of await models.Challenge.findAll({ where: { mentor_id: mentor.id } })) {
+    await deleteChallenge(models, challenge);
+  }
+  const docs = await models.PortalDocument.findAll({ where: { owner_role: 'mentor', [Op.or]: [{ mentor_id: mentor.id }, { owner_id: mentor.user_id }] } });
+  for (const d of docs) await removeFile(d.stored_name, d.file_folder === 'none' ? null : d.file_folder);
+
+  await models.sequelize.transaction(async (transaction) => {
+    if (docs.length) await models.PortalDocument.destroy({ where: { id: { [Op.in]: docs.map((d) => d.id) } }, transaction });
+    const matchIds = (await models.Match.findAll({ where: { mentor_id: mentor.id }, attributes: ['id'], raw: true, transaction })).map((x) => x.id);
+    if (matchIds.length) await models.Message.destroy({ where: { match_id: { [Op.in]: matchIds } }, transaction });
+    await models.Message.destroy({ where: { sender_role: 'mentor', sender_id: mentor.id }, transaction });
+    await models.Match.destroy({ where: { mentor_id: mentor.id }, transaction });
+    await models.ProgressEntry.destroy({ where: { mentor_id: mentor.id }, transaction });
+    await mentor.destroy({ transaction });
+    await models.User.destroy({ where: { id: mentor.user_id, role: 'mentor' }, transaction });
+  });
+}
+
+module.exports = { createMentor, updateMentor, deleteMentor };
