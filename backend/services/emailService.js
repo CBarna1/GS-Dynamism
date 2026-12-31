@@ -219,7 +219,7 @@ const escapeHtml = (value) => String(value ?? '')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
-const matchEmailHtml = ({ recipientName, partnerName, partnerRole, partnerEmail, details, portalLink }) => `
+const matchEmailHtml = ({ recipientName, partnerName, partnerRole, partnerEmail, details, portalLink, heading = "You've Been Matched!", intro, nextSteps = 'Log in to your portal to see your pairing and start a conversation through the built-in messages.' }) => `
   <!DOCTYPE html>
   <html>
   <head>
@@ -237,17 +237,17 @@ const matchEmailHtml = ({ recipientName, partnerName, partnerRole, partnerEmail,
     <div class="container">
       <div class="header" style="background-color: #666565; color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0;">
         <img src="https://guidingstarszm.com/img/HORIZONTAL.png" alt="Guiding Stars" width="200" style="width:200px;max-width:100%;height:auto;margin:0 auto 10px;display:block;">
-        <h1 style="margin: 0;">You've Been Matched!</h1>
+        <h1 style="margin: 0;">${heading}</h1>
       </div>
       <div class="content">
         <h2>Hello ${escapeHtml(recipientName)},</h2>
-        <p>Great news! You have been paired with your ${partnerRole} in the Guiding Stars Mentorship Program.</p>
+        <p>${intro || `Great news! You have been paired with your ${partnerRole} in the Guiding Stars Mentorship Program.`}</p>
         <div class="details-box">
           <p><strong>Your ${partnerRole}:</strong> ${escapeHtml(partnerName)}</p>
           <p><strong>Email:</strong> ${escapeHtml(partnerEmail)}</p>
           ${details}
         </div>
-        <p>Log in to your portal to see your pairing and start a conversation through the built-in messages.</p>
+        <p>${nextSteps}</p>
         <div style="text-align: center;">
           <a href="${portalLink}" class="button">Go to My Portal</a>
         </div>
@@ -298,6 +298,51 @@ const sendMatchNotificationEmails = async ({ mentor, mentee }) => {
 
   const [mentorResult, menteeResult] = await Promise.all([toMentor, toMentee]);
   return { mentor: mentorResult, mentee: menteeResult };
+};
+
+// Tell a supervisor and a mentee that the supervisor now looks after the mentee.
+// Never throws; returns the result for each side.
+const sendSupervisorPairingEmails = async ({ supervisor, mentee }) => {
+  const portalUrl = getPortalUrl();
+  const supervisorName = `${supervisor.first_name} ${supervisor.last_name}`;
+  const menteeName = `${mentee.first_name} ${mentee.last_name}`;
+  // Same labels the admin pages use
+  const typeLabel = { student: 'Student', graduand: 'Graduand/Graduate', emerging_professional: 'Emerging Professional' }[mentee.applicant_status];
+
+  const toSupervisor = sendEmail(
+    supervisor.email,
+    `You are now supervising ${menteeName}`,
+    matchEmailHtml({
+      heading: 'A New Mentee to Supervise',
+      intro: 'You have been assigned a new mentee to look after in the Guiding Stars Mentorship Program.',
+      recipientName: supervisor.first_name,
+      partnerName: menteeName,
+      partnerRole: 'mentee',
+      partnerEmail: mentee.email,
+      details: typeLabel ? `<p><strong>Type:</strong> ${typeLabel}</p>` : '',
+      nextSteps: 'Log in to your portal to see their progress and challenge work, and to send reports to the team.',
+      portalLink: `${portalUrl}/supervisor/login`,
+    })
+  );
+
+  const toMentee = sendEmail(
+    mentee.email,
+    `Meet your supervisor, ${supervisorName}`,
+    matchEmailHtml({
+      heading: 'Meet Your Supervisor',
+      intro: 'You have been assigned a supervisor in the Guiding Stars Mentorship Program. Your supervisor follows your progress and challenge work and supports you through the programme.',
+      recipientName: mentee.first_name,
+      partnerName: supervisorName,
+      partnerRole: 'supervisor',
+      partnerEmail: supervisor.email,
+      details: '',
+      nextSteps: 'If you have questions about your progress, you can contact your supervisor by email.',
+      portalLink: `${portalUrl}/mentee/login`,
+    })
+  );
+
+  const [supervisorResult, menteeResult] = await Promise.all([toSupervisor, toMentee]);
+  return { supervisor: supervisorResult, mentee: menteeResult };
 };
 
 // Send a password reset link (admins, mentors and mentees)
@@ -401,6 +446,7 @@ const sendMentorWelcomeEmail = async (email, name, link) => sendEmail(
 );
 
 module.exports = {
+  sendSupervisorPairingEmails,
   sendMentorWelcomeEmail,
   sendSupervisorWelcomeEmail,
   sendShortlistEmail,

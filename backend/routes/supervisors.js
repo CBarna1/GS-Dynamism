@@ -32,7 +32,7 @@ router.post('/', admin, handle(async (req) => {
   };
 }, 201));
 
-router.put('/assign', admin, handle((req) => sv.assignSupervisor(models, { menteeId: req.body?.mentee_id, supervisorId: req.body?.supervisor_id ?? null })));
+router.put('/assign', admin, handle((req) => sv.assignSupervisor(models, { menteeId: req.body?.mentee_id, supervisorId: req.body?.supervisor_id ?? null, notify: req.body?.notify === true }, emailService)));
 
 router.delete('/:id', admin, handle((req) => sv.deleteSupervisor(models, req.params.id)));
 
